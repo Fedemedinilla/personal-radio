@@ -32,4 +32,8 @@ PWA de regalo: tablero de notas más una radio privada de lunes, miércoles y vi
 
 ## Comandos
 
-Se completan en el Día 1: `npm run dev`, `npm run build`, `npx tsc --noEmit` y los tests.
+- `npm run dev`: la app en local. Copiá `.env.example` a `.env.local` con valores de prueba, nunca los reales.
+- `npm run build` y `npx tsc --noEmit`: tienen que quedar en verde al cerrar cada bloque.
+- `npm run lint` (ESLint) y `npm test` (vitest, carpeta `tests/`).
+- `npm run test:db`: migraciones y pgTAP en un Postgres local descartable (`scripts/test-db.sh`). No toca la base real. Con el CLI de Supabase, `supabase test db`.
+- Next.js 16: el middleware se llama `src/proxy.ts`. Antes de usar una API de Next, leé la guía en `node_modules/next/dist/docs/` (ver `AGENTS.md`).
