@@ -8,9 +8,13 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PG_BIN="${PG_BIN:-/usr/lib/postgresql/16/bin}"
 WORK="$(mktemp -d)"
 PORT="${PGTEST_PORT:-54329}"
+# Copia de migraciones y tests: el usuario postgres no siempre puede leer el checkout.
+mkdir -p "$WORK/migrations" "$WORK/tests"
+cp "$ROOT"/supabase/migrations/*.sql "$WORK/migrations/"
+cp "$ROOT"/supabase/tests/database/*.test.sql "$WORK/tests/"
 RUN_AS=()
 if [ "$(id -u)" = "0" ]; then
-  chown postgres "$WORK"
+  chown -R postgres "$WORK"
   RUN_AS=(runuser -u postgres --)
 fi
 
@@ -41,10 +45,10 @@ alter default privileges in schema public grant all on sequences to anon, authen
 SQL
 
 echo "[3/4] Aplicando migraciones..."
-for f in "$ROOT"/supabase/migrations/*.sql; do
+for f in "$WORK"/migrations/*.sql; do
   echo "  - $(basename "$f")"
   "${PSQL[@]}" -f "$f"
 done
 
 echo "[4/4] Corriendo pgTAP..."
-"${RUN_AS[@]}" pg_prove -h "$WORK" -p "$PORT" -U postgres -d postgres "$ROOT"/supabase/tests/database/*.test.sql
+"${RUN_AS[@]}" pg_prove -h "$WORK" -p "$PORT" -U postgres -d postgres "$WORK"/tests/*.test.sql
