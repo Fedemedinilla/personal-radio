@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:db": "bash scripts/test-db.sh",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint:text": "slop-lint"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
