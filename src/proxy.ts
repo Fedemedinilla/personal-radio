@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import {
   ACCESS_COOKIE,
   ACCESS_MAX_AGE_SEC,
+  ACCESS_TOKEN_MIN_LENGTH,
   ADMIN_COOKIE,
   accessCookieValue,
   cookieOptions,
@@ -18,7 +19,7 @@ export async function proxy(request: NextRequest) {
   const secret = process.env.COOKIE_SECRET ?? '';
   const accessToken = process.env.APP_ACCESS_TOKEN ?? '';
   const pin = process.env.ADMIN_PIN ?? '';
-  if (!secret || !accessToken || !pin) {
+  if (!secret || accessToken.length < ACCESS_TOKEN_MIN_LENGTH || !/^\d{4}$/.test(pin)) {
     return new NextResponse('Falta configurar el servidor', { status: 503 });
   }
 

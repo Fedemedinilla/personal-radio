@@ -60,6 +60,15 @@ describe('POST /api/fede/login', () => {
     expect((await login('4321', '192.0.2.250')).status).toBe(429);
   });
 
+  it('tope global de 40 por día aunque pase la hora', async () => {
+    for (let i = 0; i < 40; i++) {
+      await login('0000', `192.0.2.${i}`);
+      if (i === 19) attempts.delete('global:pin'); // simula que pasó una hora
+    }
+    attempts.delete('global:pin');
+    expect((await login('4321', '192.0.2.250')).status).toBe(429);
+  });
+
   it('un acierto limpia los intentos de esa IP', async () => {
     for (let i = 0; i < 4; i++) await login('0000');
     expect((await login('4321')).status).toBe(200);

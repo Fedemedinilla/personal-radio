@@ -6,6 +6,8 @@ export const ADMIN_COOKIE = 'pr_admin';
 export const ACCESS_MAX_AGE_SEC = 365 * 24 * 60 * 60;
 export const ADMIN_MAX_AGE_SEC = 30 * 24 * 60 * 60;
 export const PIN_MAX_ATTEMPTS = 5;
+/** El link no pasa por el límite de intentos: tiene que ser imposible de adivinar. */
+export const ACCESS_TOKEN_MIN_LENGTH = 32;
 
 const encoder = new TextEncoder();
 
