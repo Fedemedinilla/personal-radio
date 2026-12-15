@@ -1,0 +1,106 @@
+# SPEC.md · Radio privada y tablero de notas (PWA)
+
+Versión 2 (15/12/2026). Parte del borrador que armó Gemini y suma las decisiones de Federico del 15/12. Donde las dos versiones no coinciden, vale esta.
+
+## 1. Qué es
+
+Una PWA para instalar en la pantalla de inicio de un iPhone (Safari, iOS 16.4 o posterior). Junta dos cosas en una sola pantalla:
+
+1. **Un tablero de notas rápidas** al estilo de Sticky Notes de Windows, con su paleta y una frase del día escrita por la IA.
+2. **Una radio privada** los lunes, miércoles y viernes: un episodio de unos 5 minutos, con dos conductores, que se genera la noche anterior.
+
+El repo es **público**. Por eso ningún archivo lleva el nombre de la destinataria ni datos personales suyos: todo lo personal (temas, recomendaciones, notas, contexto) se carga desde `/fede` y vive en Supabase.
+
+## 2. Decisiones
+
+- **D1 · PWA propia.** Sin bots de WhatsApp ni Telegram: las notas y el audio van en una sola app.
+- **D2 · Cron en GitHub Actions.** El repo es público para que Actions corra gratis. `scripts/build-episode.ts` corre domingos, martes y jueves a las 22:00 ART (`0 1 * * 1,3,5` UTC). El aviso de la mañana sale lunes, miércoles y viernes a las 07:30 ART (`30 10 * * 1,3,5` UTC). Los dos aceptan `workflow_dispatch` con `date` y `force`.
+- **D3 · Claude por el gateway.** Toda llamada a Claude pasa por `@fedemedinilla/claude-gateway` (npm, del toolkit), con tope de gasto por episodio y por mes. El modelo es `claude-sonnet-5-5`, con salida estructurada validada con zod. Nadie importa `@anthropic-ai/sdk` directo.
+- **D4 · Voz con Gemini.** Google GenAI en modo multi-speaker, con dos voces. El nombre del modelo de voz y las voces del borrador (`gemini-2.5-flash-preview-tts`, Aoede, Puck) están [SIN VERIFICAR]: confirmalos en la documentación de Google antes de usarlos. `ffmpeg` normaliza (`loudnorm=I=-16:TP=-1.5:LRA=11`) y suma intro y outro si existen.
+- **D5 · Next.js en Vercel y Supabase.** Postgres más el bucket `episodes-audio`. Vercel publica desde GitHub. Supabase y Vercel están bloqueados en las sesiones de Claude: la base se arma con migraciones en `supabase/migrations/`, y nadie aplica nada a la base real sin el pedido de Federico.
+- **D6 · Acceso sin fricción.**
+  - `/` entra con un link de invitación (`?key=...`). El token se guarda en una cookie `HttpOnly` de 365 días y **se borra de la dirección** con un redirect apenas se guarda.
+  - `/fede` pide un PIN de 4 dígitos, **con límite de intentos** (por ejemplo, 5 por hora y por IP, guardado en la base).
+- **D7 · El calendario es opcional y arranca apagado.** Su Google Calendar es de trabajo, y la radio no habla del trabajo. En `/fede` hay un interruptor «Usar calendario». Si algún día se prende, lee solo el calendario que figure en `settings` (uno personal, nunca el del trabajo).
+- **D8 · Primero el MVP** (ver §6).
+
+## 3. Contenido del episodio
+
+Son unos 5 minutos, entre 650 y 800 palabras, en castellano rioplatense.
+
+| # | Bloque | Fuente |
+|---|---|---|
+| 1 | El clima y qué ponerse | Open-Meteo, CABA (-34.6037, -58.3816) |
+| 2 | Sus notas pendientes (solo `author = 'ella'`) | Tablero |
+| 3 | Un dato curioso de un tema que le guste | Tabla `topics`, la carga Federico en `/fede` |
+| 4 | Una recomendación (canción, libro, peli, lugar) | Tabla `recommendations`, la carga Federico |
+| 5 | Qué pasó un día como hoy, o un dato del día | Claude, con fecha |
+| 6 | El guiño sorpresa al cierre | Notas `author = 'fede'` pendientes |
+
+- Si un bloque no tiene datos, se saltea. El episodio sale igual.
+- El calendario (D7) es un bloque más, y solo se suma si el interruptor está prendido.
+- Nada del trabajo. Si una nota parece de trabajo, el guion la menciona en una línea, como máximo.
+- La sesión no inventa los gustos de la destinataria. Los bloques 3 y 4 necesitan las listas de Federico: pedíselas antes del día 2.
+
+### Contrato del guion
+
+```ts
+export interface ScriptPayload {
+  title: string;          // "Edición lunes: arrancamos livianos"
+  daily_phrase: string;   // máx. 110 caracteres, cálida e ingeniosa, sin autoayuda
+  summary_md: string;     // resumen para leer en la app
+  dialogue: Array<{ speaker: 'HostA' | 'HostB'; text: string }>;
+}
+```
+
+- **Estilo:** rioplatense natural (vos, tenés, fijate), sin lunfardo forzado. Prohibidas las frases hechas de IA («en el vertiginoso mundo de hoy», «brillar con luz propia»). Antes de cerrar el prompt, pasalo por `slop-lint` del toolkit.
+- **Conductores:** HostA es la energía organizada y práctica; HostB es cómplice, con humor seco y atento a los detalles.
+
+## 4. Base de datos
+
+Va en `supabase/migrations/`, con RLS en cada tabla y un test pgTAP por tabla: un rol que entra y uno que no. Todo el acceso pasa por las rutas de la API con la service role.
+
+- `notes`: `id`, `content`, `color` (`butter`, `blush`, `sage`, `sky`, `lavender`), `author` (`ella`, `fede`), `status` (`pending`, `included`, `done`), `episode_id`, `created_at`, `updated_at`.
+- `episodes`: `id`, `publish_date` (única), `title`, `daily_phrase`, `audio_url`, `duration_sec`, `summary_md`, `script_json`, `created_at`.
+- `push_subscriptions`: `id`, `endpoint` (único), `subscription`, `created_at`.
+- `topics` (nueva): `id`, `topic`, `last_used_at`. Se rotan: primero el que hace más tiempo que no se usa.
+- `recommendations` (nueva): `id`, `kind` (`song`, `book`, `film`, `place`), `title`, `note`, `used_at`.
+- `settings` (nueva, una fila): `use_calendar` (boolean, `false`), `calendar_id`, `context_md` (el contexto personal que lee el prompt).
+- `pin_attempts` (nueva): `ip_hash`, `attempted_at`, para el límite de D6.
+
+`GET /api/notes` filtra siempre `author = 'ella'`: las notas sorpresa no se ven antes de que salgan en el episodio.
+
+## 5. Pantallas
+
+- **`/`:** fondo `#FAF7F2`, sans (Inter o Plus Jakarta Sans) y una serif para la frase del día (Fraunces o Lora).
+  - Las notas llevan los cinco colores y un borde superior más oscuro. Se pueden marcar como hechas, cambiar de color y borrar.
+  - Una nota `included` muestra la píldora «🎙️ En tu episodio».
+- **Reproductor:** reproducir, pausar, ±15 s, velocidad 1x / 1.25x / 1.5x, una barra táctil y el acordeón «Ver resumen escrito». Con Media Session API, para que en la pantalla bloqueada aparezcan el título y los controles.
+- **`/fede`:**
+  - notas secretas;
+  - listas de temas y recomendaciones;
+  - el interruptor del calendario y el contexto personal;
+  - los últimos episodios con su `script_json`;
+  - el botón «Generar episodio ahora» (`POST /api/trigger`, `workflow_dispatch`).
+- **iPhone:** `min-h-dvh` en vez de `100vh`, `env(safe-area-inset-*)`, inputs de 16 px como mínimo y un manifest con `"display": "standalone"` más los meta tags de Apple.
+
+## 6. Plan (MVP primero)
+
+1. **Día 1:**
+   - Next.js, Tailwind y TypeScript estricto.
+   - Migraciones con pgTAP y `.env.example`.
+   - Acceso por link y PIN.
+   - API de notas, el tablero y el manifest instalable.
+2. **Día 2:**
+   - El pipeline (fuentes, guion por el gateway, voz y mezcla).
+   - Subida a Storage y el reproductor.
+   - `/fede` con las listas y el botón manual.
+3. **Después, si da el tiempo:** el cron automático (D2), Web Push con `sw.js` y el aviso de la mañana.
+
+Cada bloque cierra con `npm run build` y `npx tsc --noEmit` en verde.
+
+## 7. Variables de entorno
+
+Van en `.env.example` sin valores. Las claves reales se cargan solo en Vercel y en los Secrets de GitHub, nunca en el repo ni en el chat. Solo `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` y `NEXT_PUBLIC_APP_URL` llegan al cliente.
+
+`NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_ACCESS_TOKEN`, `ADMIN_PIN`, `COOKIE_SECRET`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON` (solo si se usa el calendario), `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:` con el mail de Federico, cargado en Vercel), `GITHUB_TOKEN` (fine-grained, solo este repo y solo `actions:write`), `GITHUB_REPO`.
