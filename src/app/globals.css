@@ -3,7 +3,21 @@
 @theme {
   --color-paper: #faf7f2;
   --color-ink: #2b2a28;
-  --color-muted: #77736b;
+  /* #77736b daba 4,4:1 sobre el papel; este da 5,2:1 */
+  --color-muted: #6b675f;
+
+  /* Paleta botánica (SPEC D11): el verde es el acento de la app */
+  --color-leaf: #2f6b3f; /* botones y acciones; texto en papel encima */
+  --color-leaf-deep: #1f4a2b; /* texto verde y estado presionado */
+  --color-moss: #6f8f3d; /* íconos y decoración, nunca texto */
+  --color-fern: #dcebd3; /* superficies verdes claras, píldoras */
+
+  /* Bosque de noche: el modo noche del tablero */
+  --color-forest: #14201a;
+  --color-forest-leaf: #1f3027;
+  --color-forest-text: #e6efe3;
+  --color-forest-muted: #a9bba9;
+  --color-sun: #e9c46a;
 
   /* Paleta de Sticky Notes: fondo y borde superior más oscuro */
   --color-butter: #fff7d1;
@@ -43,4 +57,10 @@ select {
   padding-bottom: max(env(safe-area-inset-bottom), 1.5rem);
   padding-left: max(env(safe-area-inset-left), 1rem);
   padding-right: max(env(safe-area-inset-right), 1rem);
+}
+
+/* Foco visible en verde hoja, igual en toda la app */
+:focus-visible {
+  outline: 2px solid var(--color-leaf-deep);
+  outline-offset: 2px;
 }
