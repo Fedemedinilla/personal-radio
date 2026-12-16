@@ -99,3 +99,13 @@ export function IconPause(props: IconProps) {
     </Icon>
   );
 }
+
+/** Luna creciente con una hoja: el modo noche. */
+export function IconMoon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z" />
+      <path d="M16 4c0 1.7-1.1 3-3 3 0-1.7 1.1-3 3-3z" />
+    </Icon>
+  );
+}

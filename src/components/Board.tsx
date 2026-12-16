@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { NOTE_COLORS, NOTE_MAX_LENGTH, type BoardNote, type NoteColor, type NoteUpdateInput } from '@/lib/types';
 import { prefersMotion } from '@/lib/motion';
+import { isNightTime, nightKey } from '@/lib/night';
 import { IconCheck, IconLeaf, IconMic } from './icons';
 import { FernFrond, SeedSprout } from './illustrations';
+import { NightMode, NightPrompt } from './NightMode';
 import { NOTE_STYLES } from './noteColors';
 
 type LoadState = 'loading' | 'ready' | 'error';
@@ -39,6 +41,41 @@ function todayLabel(): string {
 
 const noop = () => () => {};
 
+// La tarjeta de noche: aparece después de las 21 y «Ahora no» la esconde
+// hasta la noche siguiente. Se revisa cada minuto, así aparece sin recargar.
+const NIGHT_DISMISSED = 'pr-night-dismissed';
+const NIGHT_EVENT = 'pr-night-change';
+
+function subscribeNight(onChange: () => void) {
+  const timer = window.setInterval(onChange, 60_000);
+  window.addEventListener(NIGHT_EVENT, onChange);
+  window.addEventListener('storage', onChange);
+  return () => {
+    window.clearInterval(timer);
+    window.removeEventListener(NIGHT_EVENT, onChange);
+    window.removeEventListener('storage', onChange);
+  };
+}
+
+function nightPromptVisible(): boolean {
+  const now = new Date();
+  if (!isNightTime(now)) return false;
+  try {
+    return window.localStorage.getItem(NIGHT_DISMISSED) !== nightKey(now);
+  } catch {
+    return true;
+  }
+}
+
+function dismissNight() {
+  try {
+    window.localStorage.setItem(NIGHT_DISMISSED, nightKey(new Date()));
+  } catch {
+    // Sin localStorage (navegación privada) la tarjeta vuelve a aparecer: no pasa nada.
+  }
+  window.dispatchEvent(new Event(NIGHT_EVENT));
+}
+
 export function Board() {
   const [notes, setNotes] = useState<BoardNote[]>([]);
   const [state, setState] = useState<LoadState>('loading');
@@ -47,6 +84,12 @@ export function Board() {
   // La fecha es del cliente: el HTML se prerenderiza en el build y no puede traerla.
   const date = useSyncExternalStore(noop, todayLabel, () => '');
   const [falling, setFalling] = useState<FallingLeaf[]>([]);
+  const showNightPrompt = useSyncExternalStore(subscribeNight, nightPromptVisible, () => false);
+  const [nightOpen, setNightOpen] = useState(false);
+  const closeNight = useCallback(() => {
+    dismissNight();
+    setNightOpen(false);
+  }, []);
   const fallKey = useRef(0);
 
   // Al marcar una nota como hecha cae una hoja desde el botón. Con «Reducir
@@ -129,7 +172,9 @@ export function Board() {
   const done = notes.filter((n) => n.status === 'done');
 
   return (
-    <div className="flex flex-col gap-6">
+    <>
+    {/* Con la pantalla de noche abierta, el tablero de atrás queda fuera de foco y del lector de pantalla. */}
+    <div className="flex flex-col gap-6" inert={nightOpen}>
       <header className="relative pt-2">
         <FernFrond className="absolute -top-5 right-0 h-24 w-auto text-moss opacity-70" />
         <FernFrond className="absolute -top-3 right-9 h-[4.5rem] w-auto -scale-x-100 text-leaf opacity-40" late />
@@ -138,6 +183,8 @@ export function Board() {
         </p>
         <h1 className="relative font-serif text-3xl font-semibold tracking-tight">Tus notas</h1>
       </header>
+
+      {showNightPrompt && !nightOpen && <NightPrompt onOpen={() => setNightOpen(true)} onDismiss={dismissNight} />}
 
       <Composer onAdd={add} />
 
@@ -210,6 +257,8 @@ export function Board() {
         </span>
       ))}
     </div>
+    {nightOpen && <NightMode onAdd={add} onClose={closeNight} error={error} />}
+    </>
   );
 }
 
