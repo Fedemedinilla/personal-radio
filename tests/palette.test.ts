@@ -39,6 +39,7 @@ const TEXT: Array<[fg: string, bg: string]> = [
   ['forest-text', 'forest-leaf'],
   ['forest-muted', 'forest-leaf'],
   ['sun', 'forest'],
+  ['sun', 'forest-leaf'],
   ['forest', 'sun'],
 ];
 
