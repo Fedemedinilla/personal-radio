@@ -62,7 +62,7 @@ export function SecretForm({ endpoint, field, label, placeholder, submitLabel, r
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder={placeholder}
-        className="min-h-12 rounded-xl border border-black/10 bg-white px-4 outline-none focus:border-ink"
+        className="min-h-12 rounded-xl border border-black/10 bg-white px-4 outline-none focus:border-leaf"
       />
       {error && (
         <p role="alert" className="text-sm text-red-700">
@@ -72,7 +72,7 @@ export function SecretForm({ endpoint, field, label, placeholder, submitLabel, r
       <button
         type="submit"
         disabled={!value.trim() || sending}
-        className="min-h-12 rounded-full bg-ink px-5 font-semibold text-paper disabled:opacity-40"
+        className="min-h-12 rounded-full bg-leaf px-5 font-semibold text-paper hover:bg-leaf-deep active:bg-leaf-deep disabled:opacity-40"
       >
         {sending ? 'Revisando…' : submitLabel}
       </button>

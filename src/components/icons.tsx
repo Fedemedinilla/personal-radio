@@ -1,0 +1,101 @@
+import type { ReactNode, SVGProps } from 'react';
+
+// Íconos botánicos (SPEC §6, etapa 4): un solo trazo de 1,8, puntas redondeadas
+// y currentColor, así toman el color del texto que los rodea.
+// Decorativos por defecto (aria-hidden): el texto de al lado dice qué son.
+
+type IconProps = Omit<SVGProps<SVGSVGElement>, 'children'> & { size?: number };
+
+function Icon({ size = 20, children, ...rest }: IconProps & { children: ReactNode }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable={false}
+      {...rest}
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** Hoja con su nervadura. */
+export function IconLeaf(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 19c0-8 5-14 14-14 0 9-6 14-14 14z" />
+      <path d="M5 19l8-8M9.5 14.5h3M12 12V9" />
+    </Icon>
+  );
+}
+
+/** Brote de dos hojas: estados vacíos y "volver a empezar". */
+export function IconSprout(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 21v-9" />
+      <path d="M12 12c0-4-3-6-7-6 0 4 3 6 7 6z" />
+      <path d="M12 10c0-3.5 2.5-6 7-6 0 4-3 6-7 6z" />
+    </Icon>
+  );
+}
+
+/** Micrófono con una hoja en el pie: "En tu episodio". */
+export function IconMic(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+      <path d="M12 21c0-1.6 1.3-2.8 3.2-2.8 0 1.6-1.3 2.8-3.2 2.8z" />
+    </Icon>
+  );
+}
+
+/** Tilde con forma de tallo: marcar como hecha. */
+export function IconCheck(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4.5 12.5l4.5 4.5L19.5 6.5" />
+      <path d="M19.5 6.5c-.2-1.6.6-2.9 2-3.5.3 1.6-.5 2.9-2 3.5z" />
+    </Icon>
+  );
+}
+
+/** Pestaña Notas: una nota con una hoja en la esquina. */
+export function IconNotes(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M14 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8" />
+      <path d="M8 9h8M8 13h5" />
+      <path d="M20 14c-4 0-6 2-6 6 4 0 6-2 6-6z" />
+    </Icon>
+  );
+}
+
+/** Pestaña Radio: un brote que emite. */
+export function IconRadio(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 21v-7" />
+      <path d="M12 14c0-2.2 1.6-3.6 3.8-3.6 0 2.2-1.6 3.6-3.8 3.6z" />
+      <path d="M7.5 9.5a6 6 0 0 1 9 0M4.5 6.5a10 10 0 0 1 15 0" />
+    </Icon>
+  );
+}
+
+/** Pestaña Pausa: una hoja que se abre dentro de un círculo de aire. */
+export function IconPause(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8.5 15.5c0-4 2.5-7 7-7 0 4.5-3 7-7 7z" />
+    </Icon>
+  );
+}

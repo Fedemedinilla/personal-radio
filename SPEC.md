@@ -115,7 +115,13 @@ Una barra fija abajo con tres pestañas, respetando el safe area: **Notas**, **R
 - **Forma:** radio de 16 en las tarjetas, botones en forma de píldora, el borde superior de 8 px y sin sombras fuertes. Espacios en escala de 4, 8, 12, 16, 24 y 32.
 - **Movimiento:** lento y orgánico (D11). Con «Reducir movimiento» se apaga y se cambia por estados quietos. Sin vibraciones.
 - **Voz:** voseo y frases cortas, sin autoayuda ni frases hechas. Todo pasa por `slop-lint`.
-- **Naturaleza (D11):** el verde pasa a ser el acento de la app, con ilustraciones botánicas propias y animaciones de hojas. Los detalles están en §6, etapa 4. Se revisa la paleta de arriba sin romper el contraste.
+- **Naturaleza (D11):** el verde es el acento de la app. Los tokens están en `src/app/globals.css` y `tests/palette.test.ts` controla su contraste:
+  - `leaf` `#2F6B3F`: botones y acciones, con texto en papel encima (6:1).
+  - `leaf-deep` `#1F4A2B`: texto verde, foco visible y estado presionado.
+  - `moss` `#6F8F3D`: íconos y decoración, nunca texto (3:1 o más).
+  - `fern` `#DCEBD3`: superficies verdes claras.
+  - **Bosque de noche** para el modo noche: `forest` `#14201A`, `forest-leaf` `#1F3027`, `forest-text` `#E6EFE3`, `forest-muted` `#A9BBA9` y `sun` `#E9C46A`. Reemplaza el marrón de arriba.
+  - **Íconos** (`src/components/icons.tsx`): un solo trazo de 1,8 con puntas redondeadas y un detalle de hoja. Son hoja, brote, micrófono, tilde y los tres de las pestañas.
 
 ## 6. Plan
 
