@@ -64,3 +64,92 @@ select {
   outline: 2px solid var(--color-leaf-deep);
   outline-offset: 2px;
 }
+
+/*
+ * Movimiento natural (SPEC D11). Todo vive acá adentro: con «Reducir
+ * movimiento» no hay ninguna animación. tests/motion.test.ts lo exige.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  /* Una fronda que se mece con la brisa, apoyada en su base */
+  .sway {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: sway 7s ease-in-out infinite;
+  }
+  .sway-late {
+    animation-delay: -3.5s;
+    animation-duration: 9s;
+  }
+  @keyframes sway {
+    0%,
+    100% {
+      transform: rotate(-1.6deg);
+    }
+    50% {
+      transform: rotate(2.2deg);
+    }
+  }
+
+  /* La hoja que cae al marcar una nota como hecha */
+  .leaf-fall {
+    animation: leaf-fall 1.5s cubic-bezier(0.45, 0, 0.55, 1) forwards;
+  }
+  @keyframes leaf-fall {
+    0% {
+      transform: translate(0, 0) rotate(0deg);
+      opacity: 1;
+    }
+    35% {
+      transform: translate(16px, 34px) rotate(28deg);
+    }
+    70% {
+      transform: translate(-10px, 78px) rotate(-14deg);
+      opacity: 0.85;
+    }
+    100% {
+      transform: translate(10px, 128px) rotate(32deg);
+      opacity: 0;
+    }
+  }
+
+  /* La semilla que brota mientras carga: crece, se abre y vuelve a empezar */
+  .sprout-stem {
+    animation: sprout-stem 2.6s ease-out infinite;
+  }
+  .sprout-leaf {
+    animation: sprout-leaf 2.6s ease-out infinite;
+  }
+  @keyframes sprout-stem {
+    0% {
+      transform: scaleY(0);
+    }
+    40%,
+    88% {
+      transform: scaleY(1);
+    }
+    100% {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes sprout-leaf {
+    0%,
+    35% {
+      transform: scale(0);
+    }
+    60%,
+    82% {
+      transform: scale(1);
+    }
+    96%,
+    100% {
+      transform: scale(0);
+    }
+  }
+}
+
+/* Sin animación no hay evento animationend: la hoja que cae ni aparece. */
+@media (prefers-reduced-motion: reduce) {
+  .leaf-fall {
+    display: none;
+  }
+}
