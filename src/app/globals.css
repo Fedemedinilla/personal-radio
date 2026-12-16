@@ -153,3 +153,11 @@ select {
     display: none;
   }
 }
+
+/* Con la barra de pestañas abajo, el contenido deja lugar para ella y el safe area. */
+.safe-area.with-tabs {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+.tab-bar {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}

@@ -49,6 +49,10 @@ const GRAPHIC: Array<[fg: string, bg: string]> = [
   ['leaf', 'paper'],
   ['moss', 'paper'],
   ['moss', 'forest'],
+  // Ícono de la pestaña activa sobre su color (Notas, Radio y Pausa)
+  ['leaf-deep', 'butter-edge'],
+  ['leaf-deep', 'sky-edge'],
+  ['leaf-deep', 'sage-edge'],
 ];
 
 describe('paleta botánica', () => {
