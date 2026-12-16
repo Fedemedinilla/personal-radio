@@ -140,6 +140,21 @@ export function Board() {
     }
   }
 
+  // Buzón «Para Fede»: la nota sale para Federico y no entra al tablero.
+  async function sendToFede(content: string): Promise<boolean> {
+    setError(null);
+    try {
+      await api<{ sent: true }>('/api/notes', {
+        method: 'POST',
+        body: JSON.stringify({ content, forFede: true }),
+      });
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo mandar');
+      return false;
+    }
+  }
+
   async function update(id: string, change: NoteUpdateInput) {
     const before = notes;
     setError(null);
@@ -186,7 +201,7 @@ export function Board() {
 
       {showNightPrompt && !nightOpen && <NightPrompt onOpen={() => setNightOpen(true)} onDismiss={dismissNight} />}
 
-      <Composer onAdd={add} />
+      <Composer onAdd={add} onSendToFede={sendToFede} />
 
       {error && (
         <p role="alert" className="rounded-xl bg-blush px-4 py-3 text-sm">
@@ -262,9 +277,17 @@ export function Board() {
   );
 }
 
-function Composer({ onAdd }: { onAdd: (content: string, color: NoteColor) => Promise<boolean> }) {
+function Composer({
+  onAdd,
+  onSendToFede,
+}: {
+  onAdd: (content: string, color: NoteColor) => Promise<boolean>;
+  onSendToFede: (content: string) => Promise<boolean>;
+}) {
   const [content, setContent] = useState('');
   const [color, setColor] = useState<NoteColor>('butter');
+  const [forFede, setForFede] = useState(false);
+  const [sent, setSent] = useState(false);
   const [saving, setSaving] = useState(false);
   const trimmed = content.trim();
 
@@ -272,12 +295,20 @@ function Composer({ onAdd }: { onAdd: (content: string, color: NoteColor) => Pro
     e.preventDefault();
     if (!trimmed || saving) return;
     setSaving(true);
-    if (await onAdd(trimmed, color)) setContent('');
+    setSent(false);
+    const ok = forFede ? await onSendToFede(trimmed) : await onAdd(trimmed, color);
+    if (ok) {
+      setContent('');
+      if (forFede) {
+        setSent(true);
+        setForFede(false);
+      }
+    }
     setSaving(false);
   }
 
   return (
-    <form onSubmit={submit} className={`rounded-2xl border-t-8 p-4 shadow-sm ${NOTE_STYLES[color].card}`}>
+    <form onSubmit={submit} className={`flex flex-col rounded-2xl border-t-8 p-4 shadow-sm ${NOTE_STYLES[color].card}`}>
       <label htmlFor="new-note" className="sr-only">
         Nota nueva
       </label>
@@ -290,16 +321,34 @@ function Composer({ onAdd }: { onAdd: (content: string, color: NoteColor) => Pro
         placeholder="¿Qué no te querés olvidar?"
         className="w-full resize-none bg-transparent leading-relaxed outline-none placeholder:text-muted"
       />
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <ColorPicker value={color} onChange={setColor} name="new-color" />
+      <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2 self-start text-sm">
+        <input
+          type="checkbox"
+          checked={forFede}
+          onChange={(e) => {
+            setForFede(e.target.checked);
+            setSent(false);
+          }}
+          className="size-5 accent-leaf"
+        />
+        <span>
+          <span className="font-semibold">Para Fede</span>
+          <span className="text-muted"> · no queda en el tablero, la lee él</span>
+        </span>
+      </label>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        {forFede ? <span /> : <ColorPicker value={color} onChange={setColor} name="new-color" />}
         <button
           type="submit"
           disabled={!trimmed || saving}
           className="min-h-11 rounded-full bg-leaf px-5 text-sm font-semibold text-paper hover:bg-leaf-deep active:bg-leaf-deep disabled:opacity-40"
         >
-          {saving ? 'Guardando…' : 'Agregar'}
+          {saving ? 'Guardando…' : forFede ? 'Mandar a Fede' : 'Agregar'}
         </button>
       </div>
+      <p role="status" className="text-sm font-medium text-leaf-deep empty:hidden">
+        {sent ? 'Se la mandaste a Fede.' : ''}
+      </p>
     </form>
   );
 }

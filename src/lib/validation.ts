@@ -5,6 +5,7 @@ export const newNoteSchema = z
   .object({
     content: z.string().trim().min(1).max(NOTE_MAX_LENGTH),
     color: z.enum(NOTE_COLORS).default('butter'),
+    forFede: z.boolean().optional(),
   })
   .strict() satisfies z.ZodType<NewNoteInput, unknown>;
 

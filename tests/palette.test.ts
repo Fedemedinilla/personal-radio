@@ -34,6 +34,8 @@ const TEXT: Array<[fg: string, bg: string]> = [
   ...['butter', 'blush', 'sage', 'sky', 'lavender'].flatMap((c): Array<[string, string]> => [
     ['ink', c],
     ['muted', c],
+    // «Se la mandaste a Fede.» sobre la nota nueva
+    ['leaf-deep', c],
   ]),
   ['forest-text', 'forest'],
   ['forest-muted', 'forest'],

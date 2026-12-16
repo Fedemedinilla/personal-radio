@@ -14,6 +14,16 @@ describe('validación', () => {
     expect(newNoteSchema.safeParse({ content: 'x', color: 'rojo' }).success).toBe(false);
   });
 
+  it('una nota nueva puede ir al buzón de Fede, y nada más que eso', () => {
+    expect(newNoteSchema.parse({ content: 'para vos', forFede: true })).toEqual({
+      content: 'para vos',
+      color: 'butter',
+      forFede: true,
+    });
+    expect(newNoteSchema.safeParse({ content: 'x', forFede: 'sí' }).success).toBe(false);
+    expect(newNoteSchema.safeParse({ content: 'x', recipient: 'fede' }).success).toBe(false);
+  });
+
   it('el tablero no puede marcar una nota como included', () => {
     expect(noteUpdateSchema.safeParse({ status: 'included' }).success).toBe(false);
     expect(noteUpdateSchema.safeParse({}).success).toBe(false);
