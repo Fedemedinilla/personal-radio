@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { SESSION_MS, breathAt, formatRemaining, type SessionMode } from '@/lib/breath';
 import { prefersMotion } from '@/lib/motion';
@@ -48,9 +47,6 @@ export function Pause() {
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2 pt-2">
-        <Link href="/" className="self-start text-sm text-muted underline underline-offset-4">
-          Volver a las notas
-        </Link>
         <h1 className="flex items-center gap-2 font-serif text-3xl font-semibold tracking-tight">
           <IconPause size={28} className="text-leaf" />
           Pausa
@@ -127,7 +123,7 @@ function Breathing({ mode, onStop }: { mode: SessionMode; onStop: (completed: bo
   const open = motion ? b.open : STILL_OPEN;
 
   return (
-    <div className="flex min-h-[calc(100dvh-6rem)] flex-col items-center justify-between gap-6 text-center">
+    <div className="flex min-h-[calc(100dvh-11rem)] flex-col items-center justify-between gap-6 text-center">
       <p className="pt-2 text-sm text-muted">
         {MODE_LABEL[mode]} · quedan <span className="tabular-nums">{formatRemaining(b.remainingMs)}</span>
       </p>
