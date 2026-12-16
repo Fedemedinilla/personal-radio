@@ -30,6 +30,7 @@ const TEXT: Array<[fg: string, bg: string]> = [
   ['leaf-deep', 'paper'],
   ['paper', 'leaf'],
   ['ink', 'fern'],
+  ['leaf-deep', 'fern'],
   ...['butter', 'blush', 'sage', 'sky', 'lavender'].flatMap((c): Array<[string, string]> => [
     ['ink', c],
     ['muted', c],

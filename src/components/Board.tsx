@@ -1,10 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { NOTE_COLORS, NOTE_MAX_LENGTH, type BoardNote, type NoteColor, type NoteUpdateInput } from '@/lib/types';
 import { prefersMotion } from '@/lib/motion';
 import { isNightTime, nightKey } from '@/lib/night';
-import { IconCheck, IconLeaf, IconMic } from './icons';
+import { IconCheck, IconLeaf, IconMic, IconPause } from './icons';
 import { FernFrond, SeedSprout } from './illustrations';
 import { NightMode, NightPrompt } from './NightMode';
 import { NOTE_STYLES } from './noteColors';
@@ -182,6 +183,14 @@ export function Board() {
           {date || ' '}
         </p>
         <h1 className="relative font-serif text-3xl font-semibold tracking-tight">Tus notas</h1>
+        {/* Hasta que llegue la barra de pestañas, Pausa se abre desde acá. */}
+        <Link
+          href="/pausa"
+          className="relative mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-fern px-4 text-sm font-semibold text-leaf-deep"
+        >
+          <IconPause size={18} className="text-leaf" />
+          Pausa
+        </Link>
       </header>
 
       {showNightPrompt && !nightOpen && <NightPrompt onOpen={() => setNightOpen(true)} onDismiss={dismissNight} />}
