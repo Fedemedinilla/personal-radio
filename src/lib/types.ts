@@ -9,6 +9,10 @@ export type NoteAuthor = (typeof NOTE_AUTHORS)[number];
 export const NOTE_STATUSES = ['pending', 'included', 'done'] as const;
 export type NoteStatus = (typeof NOTE_STATUSES)[number];
 
+export const NOTE_RECIPIENTS = ['board', 'fede'] as const;
+/** board: el tablero de ella. fede: el buzón «Para Fede», que solo se ve en /fede. */
+export type NoteRecipient = (typeof NOTE_RECIPIENTS)[number];
+
 export const NOTE_MAX_LENGTH = 500;
 
 export interface Note {
@@ -17,6 +21,7 @@ export interface Note {
   color: NoteColor;
   author: NoteAuthor;
   status: NoteStatus;
+  recipient: NoteRecipient;
   episode_id: string | null;
   created_at: string;
   updated_at: string;
@@ -28,7 +33,12 @@ export type BoardNote = Pick<Note, 'id' | 'content' | 'color' | 'status' | 'crea
 export interface NewNoteInput {
   content: string;
   color: NoteColor;
+  /** La manda al buzón de Federico en vez del tablero. */
+  forFede?: boolean;
 }
+
+/** Lo que ve Federico en su buzón. */
+export type InboxNote = Pick<Note, 'id' | 'content' | 'created_at'>;
 
 /** El tablero solo puede marcar como hecha o volver a pendiente; 'included' lo pone el pipeline. */
 export interface NoteUpdateInput {
