@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #faf7f2;
+  --color-ink: #2b2a28;
+  --color-muted: #77736b;
+
+  /* Paleta de Sticky Notes: fondo y borde superior más oscuro */
+  --color-butter: #fff7d1;
+  --color-butter-edge: #ffe66e;
+  --color-blush: #ffe4f1;
+  --color-blush-edge: #ffafdf;
+  --color-sage: #e4f9e0;
+  --color-sage-edge: #a1ef9b;
+  --color-sky: #e2f1ff;
+  --color-sky-edge: #9edfff;
+  --color-lavender: #f2e6ff;
+  --color-lavender-edge: #d7afff;
+
+  --font-sans: var(--font-sans-app), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif-app), ui-serif, Georgia, serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--color-paper);
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* iPhone: nada por debajo de 16 px en campos, así Safari no hace zoom. */
+input,
+textarea,
+select {
+  font-size: max(16px, 1rem);
+}
+
+.safe-area {
+  padding-top: max(env(safe-area-inset-top), 1rem);
+  padding-bottom: max(env(safe-area-inset-bottom), 1.5rem);
+  padding-left: max(env(safe-area-inset-left), 1rem);
+  padding-right: max(env(safe-area-inset-right), 1rem);
+}
