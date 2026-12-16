@@ -1,6 +1,6 @@
 # SPEC.md · Radio privada y tablero de notas (PWA)
 
-Versión 2 (15/12/2026). Parte del borrador que armó Gemini y suma las decisiones de Federico del 15/12. Donde las dos versiones no coinciden, vale esta.
+Versión 3 (16/12/2026). Parte del borrador que armó Gemini y suma las decisiones de Federico del 15/12 y del 16/12. Las del 16/12 son el bienestar liviano, el sistema visual y la línea de diseño de naturaleza. Donde las versiones no coinciden, vale esta.
 
 ## 1. Qué es
 
@@ -23,6 +23,9 @@ El repo es **público**. Por eso ningún archivo lleva el nombre de la destinata
   - `/fede` pide un PIN de 4 dígitos, **con límite de intentos** (por ejemplo, 5 por hora y por IP, guardado en la base).
 - **D7 · El calendario es opcional y arranca apagado.** Su Google Calendar es de trabajo, y la radio no habla del trabajo. En `/fede` hay un interruptor «Usar calendario». Si algún día se prende, lee solo el calendario que figure en `settings` (uno personal, nunca el del trabajo).
 - **D8 · Primero el MVP** (ver §6).
+- **D9 · Bienestar liviano, sin obligaciones.** Solo entran funciones que caben en el tablero o en la radio, o que no le piden nada a ella. No hay rachas, ni contadores que se reinician, ni avisos que ella no pidió. Ningún texto promete efectos clínicos.
+- **D10 · Nada íntimo en la base.** Federico puede leer toda la base con la service role, así que la app no guarda su ánimo, diarios emocionales ni registros de bienestar. Si algún día hace falta algo así, se queda solo en el teléfono.
+- **D11 · Naturaleza y verde.** La app tiene que sentirse como naturaleza, en el color, las ilustraciones y el movimiento (§5.2 y §6, etapa 4). Las ilustraciones son propias, en SVG, y las animaciones son livianas y respetan «Reducir movimiento».
 
 ## 3. Contenido del episodio
 
@@ -30,16 +33,19 @@ Son unos 5 minutos, entre 650 y 800 palabras, en castellano rioplatense.
 
 | # | Bloque | Fuente |
 |---|---|---|
-| 1 | El clima y qué ponerse | Open-Meteo, CABA (-34.6037, -58.3816) |
+| 1 | El clima y qué ponerse, con sensación térmica y UV | Open-Meteo, CABA (-34.6037, -58.3816): `apparent_temperature`, `temperature_2m_max/min`, `uv_index_max`, `sunset` |
 | 2 | Sus notas pendientes (solo `author = 'ella'`) | Tablero |
 | 3 | Un dato curioso de un tema que le guste | Tabla `topics`, la carga Federico en `/fede` |
 | 4 | Una recomendación (canción, libro, peli, lugar) | Tabla `recommendations`, la carga Federico |
 | 5 | Qué pasó un día como hoy, o un dato del día | Claude, con fecha |
+| 5b | Un momento lindo para saborear: una invitación corta a fijarse en algo agradable del día, o un rato de asombro (mirar el cielo al atardecer, una canción) | Claude, con el clima y la hora del atardecer |
 | 6 | El guiño sorpresa al cierre | Notas `author = 'fede'` pendientes |
 
 - Si un bloque no tiene datos, se saltea. El episodio sale igual.
 - El calendario (D7) es un bloque más, y solo se suma si el interruptor está prendido.
 - Nada del trabajo. Si una nota parece de trabajo, el guion la menciona en una línea, como máximo.
+- Con calor fuerte o UV alto, el bloque 1 dice qué hacer (agua, sombra, horario) sin alarmar.
+- El bloque 5b no es gratitud obligatoria ni autoayuda. Si el día viene mal, se saltea.
 - La sesión no inventa los gustos de la destinataria. Los bloques 3 y 4 necesitan las listas de Federico: pedíselas antes del día 2.
 
 ### Contrato del guion
@@ -72,32 +78,83 @@ Va en `supabase/migrations/`, con RLS en cada tabla y un test pgTAP por tabla: u
 
 ## 5. Pantallas
 
-- **`/`:** fondo `#FAF7F2`, sans (Inter o Plus Jakarta Sans) y una serif para la frase del día (Fraunces o Lora).
+### 5.1 Estructura
+
+Una barra fija abajo con tres pestañas, respetando el safe area: **Notas**, **Radio** y **Pausa**. Los días de episodio, la app abre en Radio.
+
+- **Notas (`/`):** el tablero.
   - Las notas llevan los cinco colores y un borde superior más oscuro. Se pueden marcar como hechas, cambiar de color y borrar.
-  - Una nota `included` muestra la píldora «🎙️ En tu episodio».
-- **Reproductor:** reproducir, pausar, ±15 s, velocidad 1x / 1.25x / 1.5x, una barra táctil y el acordeón «Ver resumen escrito». Con Media Session API, para que en la pantalla bloqueada aparezcan el título y los controles.
+  - Una nota `included` muestra la píldora «En tu episodio», con un ícono de micrófono dibujado, no un emoji.
+  - **Modo noche:** después de las 21, una tarjeta invita a anotar lo de mañana con el primer paso de cada cosa. La pantalla es oscura y cálida y cierra con «Listo, a dormir». Las notas quedan en el tablero.
+  - **Para Fede:** una casilla en la nota nueva la manda a Federico. No la ve en el tablero y le aparece a él en `/fede`.
+- **Radio:** la frase del día, el reproductor y el acordeón «Ver resumen escrito», más los episodios anteriores.
+  - **Reproductor:** reproducir, pausar, ±15 s, velocidad 1x / 1.25x / 1.5x y una barra táctil.
+  - **Media Session API** sobre un `<audio>` (no Web Audio), para que en la pantalla bloqueada aparezcan el título y los controles.
+- **Pausa:** el suspiro cíclico, con dos tomas de aire por la nariz y una exhalación larga por la boca.
+  - Dos modos: 5 minutos, o un rescate de 1 minuto.
+  - Lleva el aviso «si te mareás, pará» y usa la Screen Wake Lock API mientras dura.
+  - No guarda nada.
+- **Bienvenida:** aparece solo si la app se abre en una pestaña de Safari y no instalada. Son tres pasos para agregarla a la pantalla de inicio. Los avisos se piden solo después de un toque en «Activar avisos».
+- **`/sin-acceso`:** permite pegar el link de invitación.
 - **`/fede`:**
-  - notas secretas;
+  - notas secretas y lo que ella le manda;
   - listas de temas y recomendaciones;
   - el interruptor del calendario y el contexto personal;
   - los últimos episodios con su `script_json`;
   - el botón «Generar episodio ahora» (`POST /api/trigger`, `workflow_dispatch`).
-- **iPhone:** `min-h-dvh` en vez de `100vh`, `env(safe-area-inset-*)`, inputs de 16 px como mínimo y un manifest con `"display": "standalone"` más los meta tags de Apple.
+- **iPhone:** `min-h-dvh` en vez de `100vh`, `env(safe-area-inset-*)`, inputs de 16 px como mínimo, toques de 44 px como mínimo y un manifest con `"display": "standalone"` más los meta tags de Apple.
 
-## 6. Plan (MVP primero)
+### 5.2 Sistema visual
 
-1. **Día 1:**
+- **Color de día:**
+  - Papel `#FAF7F2`, tinta `#2B2A28` y gris suave `#6B675F` (5,2:1 sobre papel; el `#77736B` de hoy no llega a 4,5:1).
+  - Las cinco notas son butter, blush, sage, sky y lavender, con su borde más oscuro.
+  - Cada pestaña tiene un color: Notas es butter, Radio es sky y Pausa es sage.
+- **Color de noche:** fondo `#1E1915`, nota `#2E261F`, texto `#EFE4D6` y luz `#E9C46A`. Sin blancos ni azules.
+- **Tipografía:** Fraunces 600 para la frase del día y los títulos (28 a 40 px). Plus Jakarta Sans para el resto: cuerpo de 16 a 17 px y etiquetas de 13 px como mínimo.
+- **Forma:** radio de 16 en las tarjetas, botones en forma de píldora, el borde superior de 8 px y sin sombras fuertes. Espacios en escala de 4, 8, 12, 16, 24 y 32.
+- **Movimiento:** lento y orgánico (D11). Con «Reducir movimiento» se apaga y se cambia por estados quietos. Sin vibraciones.
+- **Voz:** voseo y frases cortas, sin autoayuda ni frases hechas. Todo pasa por `slop-lint`.
+- **Naturaleza (D11):** el verde pasa a ser el acento de la app, con ilustraciones botánicas propias y animaciones de hojas. Los detalles están en §6, etapa 4. Se revisa la paleta de arriba sin romper el contraste.
+
+## 6. Plan
+
+Por etapas. Cada etapa cierra con `npm run build` y `npx tsc --noEmit` en verde, y con el mapa del roadmap al día.
+
+1. **Base (hecha, Día 1):**
    - Next.js, Tailwind y TypeScript estricto.
    - Migraciones con pgTAP y `.env.example`.
    - Acceso por link y PIN.
    - API de notas, el tablero y el manifest instalable.
-2. **Día 2:**
-   - El pipeline (fuentes, guion por el gateway, voz y mezcla).
-   - Subida a Storage y el reproductor.
+2. **La radio (Día 2):**
+   - El pipeline: fuentes (clima con calor y UV), guion por el gateway con el bloque 5b, voz y mezcla.
+   - La subida a Storage, la pestaña Radio y el reproductor con Media Session.
    - `/fede` con las listas y el botón manual.
-3. **Después, si da el tiempo:** el cron automático (D2), Web Push con `sw.js` y el aviso de la mañana.
+   - Espera las listas de temas y recomendaciones de Federico (§3).
+3. **Bienestar liviano:**
+   - La barra de tres pestañas y la bienvenida para instalar la app.
+   - El modo noche del tablero.
+   - Pausa: el suspiro cíclico con Wake Lock.
+   - El buzón «Para Fede»: una migración que suma el destinatario a `notes`, con RLS y pgTAP, y el filtro de `GET /api/notes` que se mantiene.
+4. **Diseño e ilustración: naturaleza y verde (D11).** Puede ir en paralelo con la etapa 3, y conviene que la paleta y los íconos lleguen antes que las pantallas nuevas.
+   - **Paleta botánica:** verdes de hoja y musgo como acento; la tinta queda para el texto. Todo con contraste AA, y también el modo noche, que pasa a «bosque de noche».
+   - **Ilustraciones propias en SVG:** hojas, helechos y ramas para los bordes de las pantallas, los vacíos («No tenés nada pendiente»), la bienvenida y el ícono de la app. Nada de bancos de imágenes.
+   - **Íconos botánicos:** la barra de pestañas, la píldora «En tu episodio» y el favicon, con el mismo trazo.
+   - **Animaciones naturales:** hojas que se mecen despacio con CSS, el aro de Pausa como una planta que se abre al inhalar, una hoja que cae al marcar una nota como hecha y una semilla que brota mientras carga.
+   - **Luz y textura:** sombra suave de hojas sobre el papel en Radio, que cambia con la hora del día.
+   - **Límites:** sin WebGL ni librerías pesadas, para cuidar la batería. Todo se apaga con «Reducir movimiento». Va probado en un iPhone real.
+5. **Después, si da el tiempo:**
+   - El cron automático (D2).
+   - Web Push con `sw.js` y el aviso de la mañana.
+   - Sonidos de naturaleza en bucle con `<audio>` (grabaciones CC0).
+   - Tarjetas de autocompasión, solo si ella las pide.
 
-Cada bloque cierra con `npm run build` y `npx tsc --noEmit` en verde.
+### Afuera, por ahora
+
+- **Medidor emocional, bitácora de destellos y registro de logros:** son datos íntimos que Federico podría leer (D10) y hábitos diarios (D9).
+- **Coaching de pareja en `/fede`:** recordatorios de cómo responder.
+- **Umbrales oficiales de ola de calor del SMN:** con sensación térmica y UV alcanza.
+- **Rutas y lugares del barrio en el código:** el repo es público. Los lugares entran como recomendaciones desde `/fede`.
 
 ## 7. Variables de entorno
 
