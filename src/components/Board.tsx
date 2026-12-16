@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { NOTE_COLORS, NOTE_MAX_LENGTH, type BoardNote, type NoteColor, type NoteUpdateInput } from '@/lib/types';
+import { IconCheck, IconMic, IconSprout } from './icons';
 import { NOTE_STYLES } from './noteColors';
 
 type LoadState = 'loading' | 'ready' | 'error';
@@ -117,7 +118,7 @@ export function Board() {
   return (
     <div className="flex flex-col gap-6">
       <header className="pt-2">
-        <p className="text-sm text-muted">
+        <p className="text-sm font-medium text-leaf-deep">
           {date || ' '}
         </p>
         <h1 className="font-serif text-3xl font-semibold tracking-tight">Tus notas</h1>
@@ -145,7 +146,10 @@ export function Board() {
       )}
 
       {state === 'ready' && open.length === 0 && (
-        <p className="text-muted">No tenés nada pendiente. Anotá lo primero que se te cruce.</p>
+        <p className="flex items-center gap-2 text-muted">
+          <IconSprout size={22} className="shrink-0 text-moss" />
+          No tenés nada pendiente. Anotá lo primero que se te cruce.
+        </p>
       )}
 
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -210,7 +214,7 @@ function Composer({ onAdd }: { onAdd: (content: string, color: NoteColor) => Pro
         <button
           type="submit"
           disabled={!trimmed || saving}
-          className="min-h-11 rounded-full bg-ink px-5 text-sm font-semibold text-paper disabled:opacity-40"
+          className="min-h-11 rounded-full bg-leaf px-5 text-sm font-semibold text-paper hover:bg-leaf-deep active:bg-leaf-deep disabled:opacity-40"
         >
           {saving ? 'Guardando…' : 'Agregar'}
         </button>
@@ -235,7 +239,7 @@ function ColorPicker({ value, onChange, name }: { value: NoteColor; onChange: (c
           />
           <span
             aria-hidden
-            className={`size-7 rounded-full border border-black/10 ${NOTE_STYLES[c].dot} peer-checked:ring-2 peer-checked:ring-ink peer-checked:ring-offset-2 peer-focus-visible:ring-2 peer-focus-visible:ring-ink`}
+            className={`size-7 rounded-full border border-black/10 ${NOTE_STYLES[c].dot} peer-checked:ring-2 peer-checked:ring-leaf peer-checked:ring-offset-2 peer-focus-visible:ring-2 peer-focus-visible:ring-leaf-deep`}
           />
           <span className="sr-only">{NOTE_STYLES[c].label}</span>
         </label>
@@ -260,7 +264,10 @@ function NoteCard({
   return (
     <li className={`flex flex-col gap-3 rounded-2xl border-t-8 p-4 shadow-sm ${NOTE_STYLES[note.color].card} ${isDone ? 'opacity-60' : ''}`}>
       {note.status === 'included' && (
-        <span className="self-start rounded-full bg-white/70 px-3 py-1 text-xs font-semibold">🎙️ En tu episodio</span>
+        <span className="flex items-center gap-1.5 self-start rounded-full bg-white/75 px-3 py-1 text-xs font-semibold">
+          <IconMic size={14} className="text-leaf" />
+          En tu episodio
+        </span>
       )}
       <p className={`whitespace-pre-wrap break-words leading-relaxed ${isDone ? 'line-through' : ''}`}>{note.content}</p>
 
@@ -279,9 +286,16 @@ function NoteCard({
         <button
           type="button"
           onClick={() => onUpdate(note.id, { status: isDone ? 'pending' : 'done' })}
-          className="min-h-11 rounded-full px-3 font-semibold hover:bg-black/5"
+          className="flex min-h-11 items-center gap-1.5 rounded-full px-3 font-semibold hover:bg-black/5"
         >
-          {isDone ? 'Volver a pendiente' : '✓ Hecha'}
+          {isDone ? (
+            'Volver a pendiente'
+          ) : (
+            <>
+              <IconCheck size={18} className="text-leaf" />
+              Hecha
+            </>
+          )}
         </button>
         <button
           type="button"
