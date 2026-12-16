@@ -1,11 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { NOTE_COLORS, NOTE_MAX_LENGTH, type BoardNote, type NoteColor, type NoteUpdateInput } from '@/lib/types';
-import { IconCheck, IconMic, IconSprout } from './icons';
+import { prefersMotion } from '@/lib/motion';
+import { IconCheck, IconLeaf, IconMic } from './icons';
+import { FernFrond, SeedSprout } from './illustrations';
 import { NOTE_STYLES } from './noteColors';
 
 type LoadState = 'loading' | 'ready' | 'error';
+type FallingLeaf = { key: number; x: number; y: number };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -43,6 +46,16 @@ export function Board() {
   const [showDone, setShowDone] = useState(false);
   // La fecha es del cliente: el HTML se prerenderiza en el build y no puede traerla.
   const date = useSyncExternalStore(noop, todayLabel, () => '');
+  const [falling, setFalling] = useState<FallingLeaf[]>([]);
+  const fallKey = useRef(0);
+
+  // Al marcar una nota como hecha cae una hoja desde el botón. Con «Reducir
+  // movimiento» no se agrega: sin animación no habría animationend que la saque.
+  function dropLeaf(from: DOMRect) {
+    if (!prefersMotion(window.matchMedia?.bind(window))) return;
+    const key = ++fallKey.current;
+    setFalling((prev) => [...prev, { key, x: from.left + 8, y: from.top + from.height / 2 - 10 }]);
+  }
 
   const load = useCallback(() => {
     return api<{ notes: BoardNote[] }>('/api/notes').then(
@@ -117,11 +130,13 @@ export function Board() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="pt-2">
-        <p className="text-sm font-medium text-leaf-deep">
+      <header className="relative pt-2">
+        <FernFrond className="absolute -top-5 right-0 h-24 w-auto text-moss opacity-70" />
+        <FernFrond className="absolute -top-3 right-9 h-[4.5rem] w-auto -scale-x-100 text-leaf opacity-40" late />
+        <p className="relative text-sm font-medium text-leaf-deep">
           {date || ' '}
         </p>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight">Tus notas</h1>
+        <h1 className="relative font-serif text-3xl font-semibold tracking-tight">Tus notas</h1>
       </header>
 
       <Composer onAdd={add} />
@@ -132,7 +147,12 @@ export function Board() {
         </p>
       )}
 
-      {state === 'loading' && <p className="text-muted">Cargando…</p>}
+      {state === 'loading' && (
+        <p role="status" className="flex items-center gap-3 text-muted">
+          <SeedSprout growing className="size-10 shrink-0 text-moss" />
+          Cargando tus notas…
+        </p>
+      )}
       {state === 'error' && (
         <div className="flex items-center gap-3 text-muted">
           <p>No pude traer las notas.</p>
@@ -146,15 +166,15 @@ export function Board() {
       )}
 
       {state === 'ready' && open.length === 0 && (
-        <p className="flex items-center gap-2 text-muted">
-          <IconSprout size={22} className="shrink-0 text-moss" />
-          No tenés nada pendiente. Anotá lo primero que se te cruce.
-        </p>
+        <div className="flex flex-col items-center gap-2 py-6 text-center text-muted">
+          <SeedSprout className="size-20 text-moss" />
+          <p>No tenés nada pendiente. Anotá lo primero que se te cruce.</p>
+        </div>
       )}
 
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {open.map((note) => (
-          <NoteCard key={note.id} note={note} onUpdate={update} onRemove={remove} />
+          <NoteCard key={note.id} note={note} onUpdate={update} onRemove={remove} onDone={dropLeaf} />
         ))}
       </ul>
 
@@ -177,6 +197,18 @@ export function Board() {
           )}
         </section>
       )}
+
+      {falling.map((leaf) => (
+        <span
+          key={leaf.key}
+          aria-hidden
+          className="leaf-fall pointer-events-none fixed z-50 text-moss"
+          style={{ left: leaf.x, top: leaf.y }}
+          onAnimationEnd={() => setFalling((prev) => prev.filter((l) => l.key !== leaf.key))}
+        >
+          <IconLeaf size={22} />
+        </span>
+      ))}
     </div>
   );
 }
@@ -252,10 +284,12 @@ function NoteCard({
   note,
   onUpdate,
   onRemove,
+  onDone,
 }: {
   note: BoardNote;
   onUpdate: (id: string, change: NoteUpdateInput) => void;
   onRemove: (id: string) => void;
+  onDone?: (from: DOMRect) => void;
 }) {
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -285,7 +319,10 @@ function NoteCard({
       <div className="flex items-center gap-1 text-sm">
         <button
           type="button"
-          onClick={() => onUpdate(note.id, { status: isDone ? 'pending' : 'done' })}
+          onClick={(e) => {
+            if (!isDone) onDone?.(e.currentTarget.getBoundingClientRect());
+            onUpdate(note.id, { status: isDone ? 'pending' : 'done' });
+          }}
           className="flex min-h-11 items-center gap-1.5 rounded-full px-3 font-semibold hover:bg-black/5"
         >
           {isDone ? (
