@@ -1,6 +1,6 @@
-# Traspaso · personal-radio · etapas 3 y 4
+# Traspaso · personal-radio · etapas 3 y 4, más lo previo a la etapa 2
 
-17/12/2026 · La etapa 3 quedó completa con el buzón «Para Fede» (#9). La etapa 2 sigue esperando las listas de Federico.
+17/12/2026 · La etapa 3 quedó completa con el buzón «Para Fede» (#9). En la noche del 17/12 entraron seis PR más (#10 a #15) con lo que la etapa 2 va a usar y no depende de las listas. La etapa 2 sigue esperando las listas de Federico.
 
 ## Objetivo
 
@@ -20,9 +20,22 @@ Cada paso salió en su propio PR, con su test en rojo primero, y el mapa del roa
   | Fedemedinilla/personal-radio#7 | Barra de tres pestañas y bienvenida (bienestar-1) | `c9741f9` |
   | Fedemedinilla/personal-radio#9 | Buzón «Para Fede», migración solo como archivo (bienestar-4) | `6fba412` |
 
+- **Plan de la noche del 17/12, mergeado por el Manager con el OK de Federico. CI de main sobre `b7cac5b`: `app`, `db` y `e2e` success.** Ninguno mueve un paso del mapa:
+
+  | PR | Qué trae | Merge |
+  |---|---|---|
+  | Fedemedinilla/personal-radio#10 | Traspaso con el buzón mergeado | `def4d03` |
+  | Fedemedinilla/personal-radio#15 | Checklist de la prueba en iPhone real (`docs/prueba-iphone.md`) | `ee64895` |
+  | Fedemedinilla/personal-radio#13 | Contrato `ScriptPayload` en zod (`src/lib/script.ts`) | `cabe49c` |
+  | Fedemedinilla/personal-radio#12 | Clima con Open-Meteo (`src/lib/weather.ts`) | `7a5d82d` |
+  | Fedemedinilla/personal-radio#11 | `/fede`: cargar temas y recomendaciones | `21aac55` |
+  | Fedemedinilla/personal-radio#14 | Job `e2e`: Playwright con axe, iPhone 15 emulado | `b7cac5b` |
+
 - **En curso:** nada.
 - **No empezado:**
-  - Etapa 2 completa (radio-1 a radio-4): espera las listas.
+  - Etapa 2 (radio-1 a radio-4): espera las listas.
+    - Ya están el clima (#12), el contrato del guion (#13) y la carga de listas en `/fede` (#11), que es parte de radio-4.
+    - Faltan el pipeline, la pestaña Radio con el reproductor y el botón manual.
   - Luz entre hojas (diseno-5): va con la pantalla Radio de la etapa 2.
   - Prueba en iPhone real (diseno-6): la hace Federico cuando Vercel publique la app.
   - Etapa 5.
@@ -40,6 +53,9 @@ Cada paso salió en su propio PR, con su test en rojo primero, y el mapa del roa
 9. **La migración a la base real** se aplica solo en una sesión dedicada y con pedido explícito de Federico.
 10. **Las claves de Vercel** las carga Federico en el panel, nunca por el chat.
 11. **El buzón «Para Fede» es una columna de `notes`** (`recipient`: `board` o `fede`), no una tabla nueva. `notes` ya tiene RLS forzado sin políticas. Dos checks: al buzón solo le escribe ella, y una nota del buzón nunca entra a un episodio. Federico dio el OK el 16/12, solo como archivo.
+12. **Umbrales del clima** (#12): calor desde 28 °C de sensación máxima y calor fuerte desde 32 °C; UV con la escala de la OMS. Son un criterio de la app, en constantes de `src/lib/weather.ts`.
+13. **Topes del guion** (#13): la frase va hasta 110 caracteres contados como graphemes, como pide el SPEC. El título, las líneas, el resumen y el largo del diálogo tienen topes propios, en constantes de `src/lib/script.ts`. Las 650 a 800 palabras avisan, pero no rechazan.
+14. **Playwright fijo en 1.63.0** (#14), la versión de los navegadores del contenedor. Un `overrides` en `package.json` alinea el `playwright-core` de `@axe-core/playwright`.
 
 ## Archivos tocados
 
@@ -78,20 +94,27 @@ Cada paso salió en su propio PR, con su test en rojo primero, y el mapa del roa
   - `src/app/api/fede/inbox/route.ts`, `src/components/FedeInbox.tsx` y `src/app/fede/page.tsx`;
   - `src/lib/notes.ts`, `src/lib/types.ts` y `src/lib/validation.ts`;
   - `tests/para-fede-api.test.ts`.
+- **Plan de la noche (#11 a #15):**
+  - `src/lib/lists.ts`, `src/lib/list-labels.ts`, `src/components/FedeLists.tsx` y las rutas `src/app/api/fede/topics/` y `src/app/api/fede/recommendations/`;
+  - `src/lib/weather.ts` y `tests/fixtures/open-meteo/`;
+  - `src/lib/script.ts`;
+  - `playwright.config.ts`, `e2e/` y el job `e2e` de `.github/workflows/ci.yml`;
+  - `docs/prueba-iphone.md`;
+  - tests: `tests/fede-lists.test.ts`, `tests/weather.test.ts` y `tests/script.test.ts`.
 
 ## Verificación
 
-Medido en el último PR (#9), sobre `1c5f5a1`:
+Medido sobre main en `b7cac5b`, con los seis PR de la noche adentro:
 
 - `npx tsc --noEmit` → 0 errores.
 - `npx eslint .` → 0 problemas.
-- `npx vitest run` → 10 archivos, 114 tests, todos pasan.
-- `npm run test:db` → 9 archivos, 79 tests pgTAP, todos pasan.
-- `npm run build` → compila y genera las 14 páginas (incluye `/pausa`, `/radio` y `/api/fede/inbox`).
-- `slop-lint --lang es --variety rioplatense` sobre los textos nuevos → 0 hallazgos.
-- CI de main sobre `6fba412` → `app` success, `db` success.
+- `npx vitest run` → 13 archivos, 144 tests, todos pasan.
+- `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npx playwright test` → 10 passed.
+- `npm run build` → compila y genera las 16 páginas.
+- `npm run test:db` → 9 archivos, 79 tests pgTAP, medido en #9. La noche no sumó migraciones.
+- CI de main sobre `b7cac5b` → `app`, `db` y `e2e` success.
 
-Además, cada PR se probó con Playwright en un iPhone 15 emulado, con `next start`, variables de prueba y `/api/notes` simulado. La consola quedó en 0 errores en todos. El detalle de cada prueba está en el cuerpo de su PR.
+Desde #14, el job `e2e` de CI recorre las pantallas con axe en cada PR. Antes eso se hacía a mano con scripts sueltos.
 
 ## Próximos pasos
 
@@ -108,12 +131,12 @@ Lo hace Federico:
    1. `supabase/migrations/20261215000000_dia1_schema.sql`;
    2. `supabase/migrations/20261216000000_para_fede.sql`. Sin esta, `GET /api/notes` falla porque filtra por `recipient`.
    - Listo cuando `/fede` muestra el buzón y `GET /api/notes` responde 200.
-5. **Prueba en un iPhone real** (diseno-6): instalar desde Safari, Pausa con la pantalla encendida, modo noche después de las 21, y «Reducir movimiento» activado.
+5. **Prueba en un iPhone real** (diseno-6), siguiendo `docs/prueba-iphone.md`: instalar desde Safari, Pausa con la pantalla encendida, modo noche después de las 21, y «Reducir movimiento» activado.
    - Listo cuando cada punto de «Afirmaciones sin verificar» queda confirmado o con su arreglo.
 
 Lo hace la próxima sesión, con las listas:
 
-6. **Etapa 2:** pipeline del episodio, pestaña Radio con reproductor y Media Session, `/fede` con las listas y el botón manual. Ahí entran también la luz entre hojas (diseno-5) y abrir en Radio los días de episodio.
+6. **Etapa 2:** pipeline del episodio, pestaña Radio con reproductor y Media Session, y el botón manual en `/fede`. El pipeline usa `fetchWeather` (#12) y `parseScript` (#13), y lee las listas que carga `/fede` (#11). Ahí entran también la luz entre hojas (diseno-5) y abrir en Radio los días de episodio.
    - Al elegir las notas para el guion, filtrar `author = 'ella'` **y `recipient = 'board'`**. Si no, el buzón entraría al prompt, y el check `notes_inbox_not_in_episode` haría fallar el paso a `included`.
 
 ## Riesgos y dudas abiertas
@@ -126,6 +149,7 @@ Lo hace la próxima sesión, con las listas:
 - [SIN VERIFICAR] Si iOS pasa la cookie de Safari a la app instalada. Si no la pasa, entra `/sin-acceso`.
 - [SIN VERIFICAR] El Wake Lock de Pausa en un iPhone real. Solo se probó una versión simulada.
 - [SIN VERIFICAR] Los nombres del menú de Safari en español: «Compartir» y «Agregar a inicio».
+- [SIN VERIFICAR] La forma de las respuestas guardadas de Open-Meteo (`tests/fixtures/open-meteo/`): las armé a mano. Hay que compararlas con una llamada real antes del pipeline.
 
 ## Mapa del roadmap
 
