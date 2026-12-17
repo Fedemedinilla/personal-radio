@@ -58,11 +58,21 @@ export interface Episode {
   created_at: string;
 }
 
+export const SPEAKERS = ['HostA', 'HostB'] as const;
+/** HostA: energía organizada y práctica. HostB: cómplice, con humor seco (SPEC §3). */
+export type Speaker = (typeof SPEAKERS)[number];
+
+export interface DialogueLine {
+  speaker: Speaker;
+  text: string;
+}
+
+/** El contrato del guion (SPEC §3). Lo valida scriptPayloadSchema en src/lib/script.ts. */
 export interface ScriptPayload {
   title: string;
   daily_phrase: string;
   summary_md: string;
-  dialogue: Array<{ speaker: 'HostA' | 'HostB'; text: string }>;
+  dialogue: DialogueLine[];
 }
 
 export type RecommendationKind = 'song' | 'book' | 'film' | 'place';
