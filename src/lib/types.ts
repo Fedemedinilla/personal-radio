@@ -65,7 +65,23 @@ export interface ScriptPayload {
   dialogue: Array<{ speaker: 'HostA' | 'HostB'; text: string }>;
 }
 
-export type RecommendationKind = 'song' | 'book' | 'film' | 'place';
+export const RECOMMENDATION_KINDS = ['song', 'book', 'film', 'place'] as const;
+export type RecommendationKind = (typeof RECOMMENDATION_KINDS)[number];
+
+/** Topes de /fede: la base solo pide texto no vacío, el tope lo pone la app. */
+export const TOPIC_MAX_LENGTH = 200;
+export const RECOMMENDATION_TITLE_MAX_LENGTH = 200;
+export const RECOMMENDATION_NOTE_MAX_LENGTH = 500;
+
+export interface NewTopicInput {
+  topic: string;
+}
+
+export interface NewRecommendationInput {
+  kind: RecommendationKind;
+  title: string;
+  note: string | null;
+}
 
 export interface Topic {
   id: string;
