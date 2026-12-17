@@ -1,6 +1,6 @@
 # Traspaso · personal-radio · etapas 3 y 4
 
-16/12/2026 · La sesión queda cerrada hasta que Federico mande las listas de la etapa 2.
+17/12/2026 · La etapa 3 quedó completa con el buzón «Para Fede» (#9). La etapa 2 sigue esperando las listas de Federico.
 
 ## Objetivo
 
@@ -18,11 +18,11 @@ Cada paso salió en su propio PR, con su test en rojo primero, y el mapa del roa
   | Fedemedinilla/personal-radio#5 | Modo noche del tablero (bienestar-2) | `8624f88` |
   | Fedemedinilla/personal-radio#6 | Pausa con el suspiro cíclico (bienestar-3) | `aba91dd` |
   | Fedemedinilla/personal-radio#7 | Barra de tres pestañas y bienvenida (bienestar-1) | `c9741f9` |
+  | Fedemedinilla/personal-radio#9 | Buzón «Para Fede», migración solo como archivo (bienestar-4) | `6fba412` |
 
 - **En curso:** nada.
 - **No empezado:**
   - Etapa 2 completa (radio-1 a radio-4): espera las listas.
-  - Buzón «Para Fede» (bienestar-4): espera el OK de Federico. No empezar sin él.
   - Luz entre hojas (diseno-5): va con la pantalla Radio de la etapa 2.
   - Prueba en iPhone real (diseno-6): la hace Federico cuando Vercel publique la app.
   - Etapa 5.
@@ -39,6 +39,7 @@ Cada paso salió en su propio PR, con su test en rojo primero, y el mapa del roa
 8. **Abrir en Radio los días de episodio** se deja para la etapa 2, porque necesita saber si hay episodio.
 9. **La migración a la base real** se aplica solo en una sesión dedicada y con pedido explícito de Federico.
 10. **Las claves de Vercel** las carga Federico en el panel, nunca por el chat.
+11. **El buzón «Para Fede» es una columna de `notes`** (`recipient`: `board` o `fede`), no una tabla nueva. `notes` ya tiene RLS forzado sin políticas. Dos checks: al buzón solo le escribe ella, y una nota del buzón nunca entra a un episodio. Federico dio el OK el 16/12, solo como archivo.
 
 ## Archivos tocados
 
@@ -72,17 +73,23 @@ Cada paso salió en su propio PR, con su test en rojo primero, y el mapa del roa
   - `tests/breath.test.ts`
   - `tests/tabs.test.ts`
 - **SPEC:** `SPEC.md` §5.2 (lista de tokens).
+- **Buzón (#9):**
+  - `supabase/migrations/20261216000000_para_fede.sql` y `supabase/tests/database/para_fede.test.sql`;
+  - `src/app/api/fede/inbox/route.ts`, `src/components/FedeInbox.tsx` y `src/app/fede/page.tsx`;
+  - `src/lib/notes.ts`, `src/lib/types.ts` y `src/lib/validation.ts`;
+  - `tests/para-fede-api.test.ts`.
 
 ## Verificación
 
-Medido en el último PR (#7), sobre `48912a9`:
+Medido en el último PR (#9), sobre `1c5f5a1`:
 
 - `npx tsc --noEmit` → 0 errores.
 - `npx eslint .` → 0 problemas.
-- `npx vitest run` → 9 archivos, 101 tests, todos pasan.
-- `npm run build` → compila y genera las 13 páginas (incluye `/pausa` y `/radio`).
+- `npx vitest run` → 10 archivos, 114 tests, todos pasan.
+- `npm run test:db` → 9 archivos, 79 tests pgTAP, todos pasan.
+- `npm run build` → compila y genera las 14 páginas (incluye `/pausa`, `/radio` y `/api/fede/inbox`).
 - `slop-lint --lang es --variety rioplatense` sobre los textos nuevos → 0 hallazgos.
-- CI de main sobre `c9741f9` → `app` success, `db` success.
+- CI de main sobre `6fba412` → `app` success, `db` success.
 
 Además, cada PR se probó con Playwright en un iPhone 15 emulado, con `next start`, variables de prueba y `/api/notes` simulado. La consola quedó en 0 errores en todos. El detalle de cada prueba está en el cuerpo de su PR.
 
@@ -97,16 +104,17 @@ Lo hace Federico:
    - Listo cuando `gh api repos/Fedemedinilla/personal-radio/deployments` devuelve al menos un deploy de producción.
 3. **Cargar las 5 claves en Vercel:** `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_ACCESS_TOKEN` (32 caracteres o más), `ADMIN_PIN` (4 dígitos) y `COOKIE_SECRET`.
    - Listo cuando la app publicada no responde 503 y `/?key=…` deja entrar.
-4. **Aplicar la migración** `supabase/migrations/20261215000000_dia1_schema.sql` a la base real, en una sesión dedicada y con su pedido explícito.
-   - Listo cuando `/fede` muestra los datos y `GET /api/notes` responde 200.
+4. **Aplicar las dos migraciones** a la base real, en este orden y antes del primer deploy, en una sesión dedicada y con su pedido explícito:
+   1. `supabase/migrations/20261215000000_dia1_schema.sql`;
+   2. `supabase/migrations/20261216000000_para_fede.sql`. Sin esta, `GET /api/notes` falla porque filtra por `recipient`.
+   - Listo cuando `/fede` muestra el buzón y `GET /api/notes` responde 200.
 5. **Prueba en un iPhone real** (diseno-6): instalar desde Safari, Pausa con la pantalla encendida, modo noche después de las 21, y «Reducir movimiento» activado.
    - Listo cuando cada punto de «Afirmaciones sin verificar» queda confirmado o con su arreglo.
-6. **Decidir el buzón «Para Fede»** (bienestar-4).
-   - Listo con un sí o un no de Federico. Si es sí, va en un PR con la migración como archivo, RLS y pgTAP, sin aplicarla.
 
 Lo hace la próxima sesión, con las listas:
 
-7. **Etapa 2:** pipeline del episodio, pestaña Radio con reproductor y Media Session, `/fede` con las listas y el botón manual. Ahí entran también la luz entre hojas (diseno-5) y abrir en Radio los días de episodio.
+6. **Etapa 2:** pipeline del episodio, pestaña Radio con reproductor y Media Session, `/fede` con las listas y el botón manual. Ahí entran también la luz entre hojas (diseno-5) y abrir en Radio los días de episodio.
+   - Al elegir las notas para el guion, filtrar `author = 'ella'` **y `recipient = 'board'`**. Si no, el buzón entraría al prompt, y el check `notes_inbox_not_in_episode` haría fallar el paso a `included`.
 
 ## Riesgos y dudas abiertas
 
@@ -123,5 +131,6 @@ Lo hace la próxima sesión, con las listas:
 
 - Archivo: `roadmap-2026/mapas/personal-radio/mapa-roadmap.html`.
 - Artefacto: https://claude.ai/artifact/TA9Sa2ZnUR8TjG2nYveKZT
-- Pasos que pasaron a verde en esta sesión: diseno-1, diseno-2, diseno-3, diseno-4, bienestar-1, bienestar-2 y bienestar-3.
-- PRs del mapa: Fedemedinilla/roadmap-2026#66, #67, #68, #69, #70 y #71, todos mergeados.
+- Pasos que pasaron a verde: diseno-1, diseno-2, diseno-3, diseno-4, bienestar-1, bienestar-2, bienestar-3 y bienestar-4. La etapa 3 está completa.
+- Estado: 14 hechos, 1 en espera (radio-1, las listas) y 9 pendientes.
+- PRs del mapa: Fedemedinilla/roadmap-2026#66 a #73, todos mergeados.
