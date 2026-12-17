@@ -1,0 +1,12 @@
+{
+  "timezone": "America/Argentina/Buenos_Aires",
+  "daily": {
+    "time": ["2027-03-01"],
+    "temperature_2m_max": [27.0],
+    "temperature_2m_min": [19.0],
+    "apparent_temperature_max": [28.1],
+    "apparent_temperature_min": [19.5],
+    "uv_index_max": [null],
+    "sunset": ["2027-03-01T19:42"]
+  }
+}

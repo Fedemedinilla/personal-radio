@@ -86,3 +86,24 @@ export interface Settings {
   calendar_id: string | null;
   context_md: string;
 }
+
+export const HEAT_LEVELS = ['none', 'warm', 'strong'] as const;
+/** none: sin aviso. warm: agua y ropa liviana. strong: además sombra y evitar el mediodía. */
+export type HeatLevel = (typeof HEAT_LEVELS)[number];
+
+export const UV_CATEGORIES = ['low', 'moderate', 'high', 'very_high', 'extreme'] as const;
+export type UvCategory = (typeof UV_CATEGORIES)[number];
+
+/** El bloque 1 del episodio (SPEC §3): el clima de un día en CABA, ya derivado. */
+export interface WeatherDay {
+  date: string;
+  temp_max: number;
+  temp_min: number;
+  feels_max: number;
+  feels_min: number;
+  uv_max: number;
+  uv_category: UvCategory;
+  heat: HeatLevel;
+  /** Hora local de Buenos Aires, HH:MM. */
+  sunset: string;
+}
