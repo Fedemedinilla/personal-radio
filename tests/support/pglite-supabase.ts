@@ -15,11 +15,15 @@ export async function openLedgerDb(): Promise<PGlite> {
   const db = await PGlite.create({
     parsers: { 1700: (v: string) => Number(v), 1184: (v: string) => v },
   });
-  // Los roles de Supabase, como en scripts/test-db.sh.
+  // Los roles de Supabase y sus permisos por defecto en public, como en scripts/test-db.sh:
+  // así un revoke que falte en la migración también se nota acá.
   await db.exec(`
     create role anon nologin noinherit;
     create role authenticated nologin noinherit;
     create role service_role nologin noinherit bypassrls;
+    grant usage on schema public to anon, authenticated, service_role;
+    alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+    alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
   `);
   await db.exec(readFileSync(MIGRATION, 'utf8'));
   return db;

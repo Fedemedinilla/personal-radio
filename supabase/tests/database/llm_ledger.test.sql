@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(27);
+select plan(31);
 
 -- RLS forzado y sin políticas en las cinco tablas.
 select ok(
@@ -47,6 +47,7 @@ select lives_ok(
 select is((select count(*)::int from public.llm_usage), 1, 'service_role lee el ledger y hay una sola fila');
 select throws_ok($$ update public.llm_usage set max_tokens = 1 $$, '42501', null, 'service_role no edita el ledger');
 select throws_ok($$ delete from public.llm_usage $$, '42501', null, 'service_role no borra el ledger');
+select throws_ok($$ truncate public.llm_usage $$, '42501', null, 'service_role no vacía el ledger con truncate');
 select throws_ok($$ update public.model_prices set output = 0.0001 $$, '42501', null, 'service_role no baja un precio');
 select throws_ok(
   $$ insert into public.model_prices (model, valid_from, input, output, cache_read, cache_write_5m, cache_write_1h, source)
@@ -70,6 +71,7 @@ reset role;
 set local role anon;
 select throws_ok('select * from public.llm_usage', '42501', null, 'anon no lee el ledger');
 select throws_ok('select * from public.llm_global_caps', '42501', null, 'anon no lee los topes');
+select throws_ok('select * from public.llm_account_caps', '42501', null, 'anon no lee los topes por cuenta');
 select throws_ok(
   $$ insert into public.llm_usage (id, task, prompt_version, model_requested, max_tokens) values (gen_random_uuid(), 'x', 'x', 'x', 1) $$,
   '42501', null, 'anon no escribe en el ledger'
@@ -78,11 +80,21 @@ select throws_ok(
   $$ select * from public.usage_for_caps(now(), now()) $$,
   '42501', null, 'anon no ejecuta usage_for_caps'
 );
+select throws_ok(
+  $$ select * from public.reserve_usage('00000000-0000-4000-8000-000000000007', null, 'episode-script', null, 'medium', 'episode@1',
+       'claude-sonnet-5-5', 8000, 3000, now(), now()) $$,
+  '42501', null, 'anon no ejecuta reserve_usage'
+);
 reset role;
 
 set local role authenticated;
 select throws_ok('select * from public.model_prices', '42501', null, 'authenticated no lee precios');
 select throws_ok('select * from public.llm_task_config', '42501', null, 'authenticated no lee la tarea');
+select throws_ok(
+  $$ select * from public.reserve_usage('00000000-0000-4000-8000-000000000008', null, 'episode-script', null, 'medium', 'episode@1',
+       'claude-sonnet-5-5', 8000, 3000, now(), now()) $$,
+  '42501', null, 'authenticated no ejecuta reserve_usage'
+);
 select throws_ok(
   $$ select * from public.usage_for_caps(now(), now()) $$,
   '42501', null, 'authenticated no ejecuta usage_for_caps'
