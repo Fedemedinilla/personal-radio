@@ -1,0 +1,61 @@
+// Arma el episodio de la próxima fecha (SPEC D2). Lo corre GitHub Actions la noche anterior.
+//   npx tsx scripts/build-episode.ts [--date YYYY-MM-DD] [--force]
+// Lee NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY y ANTHROPIC_API_KEY del entorno: las claves
+// viven en los Secrets de GitHub, nunca en el repo. El log no lleva nada personal: los logs de
+// Actions de un repo público se ven.
+import { createClaudeClient, createGateway, jsonLinesLog, systemClock } from '@fedemedinilla/claude-gateway';
+import { createClient } from '@supabase/supabase-js';
+import { EPISODE_TIMEZONE } from '@/lib/episode-date';
+import { runEpisode, type EpisodeOptions } from '@/lib/episode-pipeline';
+import { createLedgerStores } from '@/lib/ledger';
+import { fetchWeather } from '@/lib/weather';
+
+const CLAUDE_TIMEOUT_MS = 120_000;
+
+function parseArgs(argv: readonly string[]): EpisodeOptions {
+  const opts: EpisodeOptions = {};
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--force') opts.force = true;
+    else if (arg === '--date') {
+      const value = argv[++i];
+      // workflow_dispatch manda la fecha vacía cuando nadie la carga.
+      if (value) opts.date = value;
+    } else throw new Error(`Argumento desconocido: ${arg}`);
+  }
+  return opts;
+}
+
+function env(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Falta la variable ${name}`);
+  return value;
+}
+
+async function main(): Promise<void> {
+  const opts = parseArgs(process.argv.slice(2));
+  const db = createClient(env('NEXT_PUBLIC_SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const gateway = createGateway({
+    client: createClaudeClient({ apiKey: env('ANTHROPIC_API_KEY'), timeoutMs: CLAUDE_TIMEOUT_MS }),
+    clock: systemClock,
+    ...createLedgerStores(db),
+    notices: jsonLinesLog('gateway'),
+    failures: jsonLinesLog('gateway'),
+    timeZone: EPISODE_TIMEZONE,
+    timeoutMs: CLAUDE_TIMEOUT_MS,
+  });
+  const log = (line: string) => console.log(line);
+  const result = await runEpisode(
+    { db, gateway, weather: (date) => fetchWeather(date, fetch, log), now: () => new Date(), log },
+    opts,
+  );
+  log(result.status === 'published' ? `Listo: episodio ${result.date} publicado.` : `Nada que hacer para ${result.date}.`);
+}
+
+main().catch((err: unknown) => {
+  // Solo el mensaje: un error de la API no lleva el prompt, pero un objeto entero podría.
+  console.error(err instanceof Error ? `${err.name}: ${err.message}` : 'Error desconocido');
+  process.exitCode = 1;
+});

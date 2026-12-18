@@ -133,3 +133,18 @@ export interface WeatherDay {
   /** Hora local de Buenos Aires, HH:MM. */
   sunset: string;
 }
+
+/** Lo que el pipeline junta para un episodio (SPEC §3). Cada fuente puede faltar: el bloque se saltea. */
+export interface EpisodeSources {
+  /** YYYY-MM-DD, el día en que sale el episodio. */
+  date: string;
+  weather: WeatherDay | null;
+  /** Bloque 2: notas pendientes del tablero, solo author = 'ella' y recipient = 'board'. */
+  notes: Pick<Note, 'id' | 'content'>[];
+  /** Bloque 6: la nota sorpresa de fede pendiente más vieja. */
+  surprise: Pick<Note, 'id' | 'content'> | null;
+  topic: Pick<Topic, 'id' | 'topic'> | null;
+  recommendation: Pick<Recommendation, 'id' | 'kind' | 'title' | 'note'> | null;
+  /** settings.context_md, el contexto personal que carga Federico. */
+  context: string;
+}
