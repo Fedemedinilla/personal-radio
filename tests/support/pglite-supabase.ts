@@ -1,41 +1,63 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-// Un Postgres en proceso (PGlite) con las migraciones reales, y un cliente que imita la parte de
-// supabase-js que usa src/lib/ledger.ts: from().select().eq().in().lte().maybeSingle(),
-// from().upsert(fila, { onConflict, ignoreDuplicates }) y rpc(). Traduce cada llamada al SQL que
-// PostgREST arma para ella, así lo que se prueba es el SQL de la migración y no un doble.
+// Un Postgres en proceso (PGlite) con todas las migraciones reales, y un cliente que imita la
+// parte de supabase-js que usan src/lib/ledger.ts y el pipeline del episodio. Traduce cada llamada
+// al SQL que PostgREST arma para ella y la corre como service_role, con sus permisos reales. Así
+// lo que se prueba es el SQL de las migraciones (checks, RLS, grants) y no un doble.
 //
 // Como PostgREST, devuelve numeric como número y timestamptz como texto ISO.
+//
+// Cubre: select con eq, neq, in, is, lte, order, limit, maybeSingle y single; insert, update y
+// upsert (con ignoreDuplicates o con merge), con select y single; rpc; abortSignal.
 
-const MIGRATION = new URL('../../supabase/migrations/20261218000000_llm_ledger.sql', import.meta.url);
+const MIGRATIONS = new URL('../../supabase/migrations/', import.meta.url);
 
-export async function openLedgerDb(): Promise<PGlite> {
+export async function openSupabaseDb(): Promise<PGlite> {
   const db = await PGlite.create({
+    extensions: { pgcrypto },
     parsers: { 1700: (v: string) => Number(v), 1184: (v: string) => v },
   });
   // Los roles de Supabase y sus permisos por defecto en public, como en scripts/test-db.sh:
-  // así un revoke que falte en la migración también se nota acá.
+  // así un revoke que falte en una migración también se nota acá.
   await db.exec(`
     create role anon nologin noinherit;
     create role authenticated nologin noinherit;
     create role service_role nologin noinherit bypassrls;
+    create schema extensions;
     grant usage on schema public to anon, authenticated, service_role;
     alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
     alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+    alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
   `);
-  await db.exec(readFileSync(MIGRATION, 'utf8'));
+  for (const file of readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort()) {
+    await db.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'));
+  }
   return db;
 }
 
-type Result = { data: unknown; error: { message: string; code?: string } | null };
+/** El nombre de antes: el ledger vive en la misma base. */
+export const openLedgerDb = openSupabaseDb;
+
+type PgError = { message: string; code?: string };
+type Result = { data: unknown; error: PgError | null };
+
 const ident = (name: string) => {
   if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error(`identificador raro: ${name}`);
   return `"${name}"`;
 };
+const colList = (cols: string) =>
+  cols
+    .split(',')
+    .map((c) => c.trim())
+    .filter(Boolean)
+    .map((c) => (c === '*' ? '*' : ident(c)))
+    .join(', ');
+/** PostgREST manda los objetos y arrays como JSON: llegan a jsonb. */
+const param = (v: unknown) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : v);
 
-/** Corre como service_role, con sus permisos reales: un update o un delete fallarían igual que en Supabase. */
 async function run(db: PGlite, sql: string, params: unknown[]): Promise<Result> {
   try {
     const out = await db.transaction(async (tx) => {
@@ -49,83 +71,147 @@ async function run(db: PGlite, sql: string, params: unknown[]): Promise<Result> 
   }
 }
 
-function aborted(signal: AbortSignal | undefined): Result | null {
-  return signal?.aborted ? { data: null, error: { message: 'AbortError: aborted', code: '' } } : null;
-}
+type Kind =
+  | { op: 'select'; columns: string }
+  | { op: 'insert'; rows: Record<string, unknown>[] }
+  | { op: 'update'; values: Record<string, unknown> }
+  | { op: 'upsert'; rows: Record<string, unknown>[]; onConflict: string; ignore: boolean }
+  | { op: 'rpc'; fn: string; args: Record<string, unknown> };
 
-class Select implements PromiseLike<Result> {
+class Query implements PromiseLike<Result> {
   private readonly where: string[] = [];
   private readonly params: unknown[] = [];
-  private single = false;
+  private orderBy: string[] = [];
+  private limitN: number | null = null;
+  private returning: string | null = null;
+  private one: 'maybe' | 'single' | null = null;
   private signal: AbortSignal | undefined;
+
   constructor(
     private readonly db: PGlite,
     private readonly table: string,
-    private readonly columns: string,
+    private readonly kind: Kind,
+    private readonly calls: string[],
   ) {}
-  private add(col: string, op: string, value: unknown) {
-    this.params.push(value);
-    this.where.push(`${ident(col)} ${op} $${this.params.length}`);
+
+  private p(v: unknown) {
+    this.params.push(v);
+    return `$${this.params.length}`;
+  }
+  eq(col: string, v: unknown) {
+    this.where.push(`${ident(col)} = ${this.p(v)}`);
     return this;
   }
-  eq(col: string, value: unknown) {
-    return this.add(col, '=', value);
-  }
-  lte(col: string, value: unknown) {
-    return this.add(col, '<=', value);
-  }
-  in(col: string, values: unknown[]) {
-    this.params.push(values);
-    this.where.push(`${ident(col)} = any($${this.params.length})`);
+  neq(col: string, v: unknown) {
+    this.where.push(`${ident(col)} <> ${this.p(v)}`);
     return this;
   }
-  abortSignal(signal: AbortSignal) {
-    this.signal = signal;
+  lte(col: string, v: unknown) {
+    this.where.push(`${ident(col)} <= ${this.p(v)}`);
+    return this;
+  }
+  in(col: string, vs: unknown[]) {
+    this.where.push(`${ident(col)} = any(${this.p(vs)})`);
+    return this;
+  }
+  is(col: string, v: null | boolean) {
+    this.where.push(`${ident(col)} is ${v === null ? 'null' : v ? 'true' : 'false'}`);
+    return this;
+  }
+  order(col: string, opts: { ascending?: boolean; nullsFirst?: boolean } = {}) {
+    const dir = opts.ascending === false ? 'desc' : 'asc';
+    const nulls = opts.nullsFirst === undefined ? '' : opts.nullsFirst ? ' nulls first' : ' nulls last';
+    this.orderBy.push(`${ident(col)} ${dir}${nulls}`);
+    return this;
+  }
+  limit(n: number) {
+    this.limitN = n;
+    return this;
+  }
+  select(columns = '*') {
+    this.returning = columns;
     return this;
   }
   maybeSingle() {
-    this.single = true;
+    this.one = 'maybe';
     return this;
   }
-  private async exec(): Promise<Result> {
-    const cut = aborted(this.signal);
-    if (cut) return cut;
-    const cols = this.columns.split(',').map((c) => ident(c.trim())).join(', ');
-    const where = this.where.length ? ` where ${this.where.join(' and ')}` : '';
-    const res = await run(this.db, `select ${cols} from public.${ident(this.table)}${where}`, this.params);
-    if (res.error || !this.single) return res;
-    const rows = res.data as unknown[];
-    if (rows.length > 1) return { data: null, error: { message: 'más de una fila', code: 'PGRST116' } };
-    return { data: rows[0] ?? null, error: null };
+  single() {
+    this.one = 'single';
+    return this;
   }
-  then<A = Result, B = never>(ok?: ((v: Result) => A | PromiseLike<A>) | null, ko?: ((e: unknown) => B | PromiseLike<B>) | null) {
-    return this.exec().then(ok, ko);
-  }
-}
-
-class Rpc implements PromiseLike<Result> {
-  private signal: AbortSignal | undefined;
-  constructor(
-    private readonly db: PGlite,
-    private readonly fn: string,
-    private readonly args: Record<string, unknown>,
-  ) {}
   abortSignal(signal: AbortSignal) {
     this.signal = signal;
     return this;
   }
-  private async exec(): Promise<Result> {
-    const cut = aborted(this.signal);
-    if (cut) return cut;
-    const names = Object.keys(this.args);
-    const call = names.map((n, i) => `${ident(n)} => $${i + 1}`).join(', ');
-    // PostgREST manda cada argumento como JSON; un objeto o un array llega como jsonb.
-    const params = names.map((n) => {
-      const v = this.args[n];
-      return v !== null && typeof v === 'object' ? JSON.stringify(v) : v;
-    });
-    return run(this.db, `select * from public.${ident(this.fn)}(${call})`, params);
+
+  private sql(): string {
+    const t = this.kind.op === 'rpc' ? '' : `public.${ident(this.table)}`;
+    const where = this.where.length ? ` where ${this.where.join(' and ')}` : '';
+    const ret = this.returning ? ` returning ${colList(this.returning)}` : '';
+    const k = this.kind;
+    switch (k.op) {
+      case 'select': {
+        const order = this.orderBy.length ? ` order by ${this.orderBy.join(', ')}` : '';
+        const limit = this.limitN === null ? '' : ` limit ${Number(this.limitN)}`;
+        return `select ${colList(k.columns)} from ${t}${where}${order}${limit}`;
+      }
+      case 'insert':
+      case 'upsert': {
+        const cols = Object.keys(k.rows[0] ?? {});
+        const values = k.rows.map((r) => `(${cols.map((c) => this.p(param(r[c]))).join(', ')})`).join(', ');
+        let conflict = '';
+        if (k.op === 'upsert') {
+          const target = k.onConflict.split(',').map((c) => ident(c.trim()));
+          conflict = k.ignore
+            ? ` on conflict (${target.join(', ')}) do nothing`
+            : ` on conflict (${target.join(', ')}) do update set ${cols.map((c) => `${ident(c)} = excluded.${ident(c)}`).join(', ')}`;
+        }
+        return `insert into ${t} (${cols.map(ident).join(', ')}) values ${values}${conflict}${ret}`;
+      }
+      case 'update': {
+        const sets = Object.entries(k.values).map(([c, v]) => `${ident(c)} = ${this.p(param(v))}`);
+        // Las condiciones ya se numeraron antes: se arman de nuevo con los sets primero.
+        return `update ${t} set ${sets.join(', ')}${where}${ret}`;
+      }
+      case 'rpc': {
+        const names = Object.keys(k.args);
+        return `select * from public.${ident(k.fn)}(${names.map((n) => `${ident(n)} => ${this.p(param(k.args[n]))}`).join(', ')})`;
+      }
+    }
   }
+
+  private async exec(): Promise<Result> {
+    if (this.signal?.aborted) return { data: null, error: { message: 'AbortError: aborted', code: '' } };
+    if (this.kind.op === 'update' && this.where.length === 0) {
+      return { data: null, error: { message: 'UPDATE requires a WHERE clause', code: '21000' } };
+    }
+    let sql: string;
+    if (this.kind.op === 'update') {
+      // Los parámetros de los filtros se cargaron antes que los del set: se renumeran.
+      const filters = [...this.params];
+      this.params.length = 0;
+      const sets = Object.entries(this.kind.values).map(([c, v]) => `${ident(c)} = ${this.p(param(v))}`);
+      const offset = this.params.length;
+      const where = this.where.map((w) => w.replace(/\$(\d+)/g, (_, n: string) => `$${Number(n) + offset}`));
+      this.params.push(...filters);
+      const ret = this.returning ? ` returning ${colList(this.returning)}` : '';
+      sql = `update public.${ident(this.table)} set ${sets.join(', ')} where ${where.join(' and ')}${ret}`;
+    } else {
+      sql = this.sql();
+    }
+    this.calls.push(`${this.kind.op} ${this.table}`);
+    const res = await run(this.db, sql, this.params);
+    if (res.error) return res;
+    const rows = (res.data as unknown[]) ?? [];
+    const wantsRows = this.kind.op === 'select' || this.kind.op === 'rpc' || this.returning !== null;
+    if (!wantsRows) return { data: null, error: null };
+    if (this.one === null) return { data: rows, error: null };
+    if (rows.length > 1) return { data: null, error: { message: 'más de una fila', code: 'PGRST116' } };
+    if (rows.length === 0 && this.one === 'single') return { data: null, error: { message: 'ninguna fila', code: 'PGRST116' } };
+    return { data: rows[0] ?? null, error: null };
+  }
+
   then<A = Result, B = never>(ok?: ((v: Result) => A | PromiseLike<A>) | null, ko?: ((e: unknown) => B | PromiseLike<B>) | null) {
     return this.exec().then(ok, ko);
   }
@@ -133,39 +219,24 @@ class Rpc implements PromiseLike<Result> {
 
 export interface FakeSupabase {
   readonly client: SupabaseClient;
-  /** Cuántas llamadas recibió, por tipo: para saber que algo no llegó a la base. */
+  /** Cada operación que llegó a la base, como «select notes» o «update topics». */
   readonly calls: string[];
 }
 
 export function supabaseOverPglite(db: PGlite): FakeSupabase {
   const calls: string[] = [];
+  const rows = (r: Record<string, unknown> | Record<string, unknown>[]) => (Array.isArray(r) ? r : [r]);
   const client = {
     from(table: string) {
       return {
-        select(columns: string) {
-          calls.push(`select ${table}`);
-          return new Select(db, table, columns);
-        },
-        upsert(row: Record<string, unknown>, opts: { onConflict: string; ignoreDuplicates: boolean }) {
-          calls.push(`upsert ${table}`);
-          if (!opts.ignoreDuplicates) throw new Error('este doble solo arma on conflict do nothing');
-          const cols = Object.keys(row);
-          const values = cols.map((c) => {
-            const v = row[c];
-            return v !== null && typeof v === 'object' ? JSON.stringify(v) : v;
-          });
-          const sql =
-            `insert into public.${ident(table)} (${cols.map(ident).join(', ')}) ` +
-            `values (${cols.map((_, i) => `$${i + 1}`).join(', ')}) ` +
-            `on conflict (${opts.onConflict.split(',').map((c) => ident(c.trim())).join(', ')}) do nothing`;
-          return run(db, sql, values).then((r) => ({ data: null, error: r.error }));
-        },
+        select: (columns = '*') => new Query(db, table, { op: 'select', columns }, calls),
+        insert: (r: Record<string, unknown> | Record<string, unknown>[]) => new Query(db, table, { op: 'insert', rows: rows(r) }, calls),
+        update: (values: Record<string, unknown>) => new Query(db, table, { op: 'update', values }, calls),
+        upsert: (r: Record<string, unknown> | Record<string, unknown>[], opts: { onConflict: string; ignoreDuplicates?: boolean }) =>
+          new Query(db, table, { op: 'upsert', rows: rows(r), onConflict: opts.onConflict, ignore: opts.ignoreDuplicates ?? false }, calls),
       };
     },
-    rpc(fn: string, args: Record<string, unknown>) {
-      calls.push(`rpc ${fn}`);
-      return new Rpc(db, fn, args);
-    },
+    rpc: (fn: string, args: Record<string, unknown>) => new Query(db, '', { op: 'rpc', fn, args }, calls),
   };
   return { client: client as unknown as SupabaseClient, calls };
 }
