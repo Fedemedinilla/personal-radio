@@ -149,3 +149,15 @@ export interface EpisodeSources {
   /** settings.context_md, el contexto personal que carga Federico. */
   context: string;
 }
+
+/** Lo que la pestaña Radio recibe de un episodio. Nunca lleva script_json ni la ruta del audio. */
+export interface EpisodeView {
+  id: string;
+  publish_date: string;
+  title: string;
+  daily_phrase: string;
+  summary_md: string;
+  duration_sec: number | null;
+  /** Dirección firmada por unas horas, o null si el episodio salió solo escrito. */
+  audio_url: string | null;
+}

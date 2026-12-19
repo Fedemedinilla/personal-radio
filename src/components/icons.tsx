@@ -129,3 +129,33 @@ export function IconAddSquare(props: IconProps) {
     </Icon>
   );
 }
+
+/** Reproducir: un triángulo de puntas redondeadas. */
+export function IconPlay(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M8 5.5v13l10.5-6.5z" />
+    </Icon>
+  );
+}
+
+/** Pausa del reproductor: dos barras, distinta del ícono de la pestaña Pausa. */
+export function IconPauseBars(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 5.5v13M15 5.5v13" />
+    </Icon>
+  );
+}
+
+/** Atrasar o adelantar: una flecha en curva. Con `forward` mira hacia adelante. */
+export function IconSkip({ forward = false, ...props }: IconProps & { forward?: boolean }) {
+  return (
+    <Icon {...props}>
+      <g transform={forward ? 'translate(24 0) scale(-1 1)' : undefined}>
+        <path d="M5 12a7 7 0 1 0 2.1-5" />
+        <path d="M5 4v4h4" />
+      </g>
+    </Icon>
+  );
+}

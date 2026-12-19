@@ -18,7 +18,7 @@ const MIGRATIONS = new URL('../../supabase/migrations/', import.meta.url);
 export async function openSupabaseDb(): Promise<PGlite> {
   const db = await PGlite.create({
     extensions: { pgcrypto },
-    parsers: { 1700: (v: string) => Number(v), 1184: (v: string) => v },
+    parsers: { 1700: (v: string) => Number(v), 1184: (v: string) => v, 1082: (v: string) => v },
   });
   // Los roles de Supabase y sus permisos por defecto en public, como en scripts/test-db.sh:
   // así un revoke que falte en una migración también se nota acá.

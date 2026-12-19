@@ -90,6 +90,22 @@ select {
     }
   }
 
+  /* Luz entre hojas en Radio: la sombra se mece muy despacio, como con viento suave */
+  .leaf-light {
+    transform-box: view-box;
+    transform-origin: 50% 0%;
+    animation: leaf-light 14s ease-in-out infinite;
+  }
+  @keyframes leaf-light {
+    0%,
+    100% {
+      transform: rotate(-1.2deg) translateX(0);
+    }
+    50% {
+      transform: rotate(1.4deg) translateX(4px);
+    }
+  }
+
   /* La hoja que cae al marcar una nota como hecha */
   .leaf-fall {
     animation: leaf-fall 1.5s cubic-bezier(0.45, 0, 0.55, 1) forwards;
