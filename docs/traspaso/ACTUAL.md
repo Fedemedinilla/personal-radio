@@ -57,6 +57,34 @@ Cada paso salió en su propio PR, con su test en rojo primero, y el mapa del roa
 13. **Topes del guion** (#13): la frase va hasta 110 caracteres contados como graphemes, como pide el SPEC. El título, las líneas, el resumen y el largo del diálogo tienen topes propios, en constantes de `src/lib/script.ts`. Las 650 a 800 palabras avisan, pero no rechazan.
 14. **Playwright fijo en 1.63.0** (#14), la versión de los navegadores del contenedor. Un `overrides` en `package.json` alinea el `playwright-core` de `@axe-core/playwright`.
 
+## Etapa 2: decisiones y avance (18 y 19/12)
+
+Federico decidió el 18/12 que la etapa 2 avance sin las listas: los bloques 3 y 4 se saltean hasta que estén (`SPEC.md:44`).
+
+| PR | Paso | Merge |
+|---|---|---|
+| Fedemedinilla/personal-radio#17 | Dependencias: gateway 0.2.0, tsx y PGlite | `5ede0d4` |
+| Fedemedinilla/personal-radio#18 | Registro de gasto del gateway sobre Supabase (opción C), solo como archivo | `93b003d` |
+| Fedemedinilla/personal-radio#19 | Pipeline: fuentes, guion por el gateway y guardado | `9ec286e` |
+| Fedemedinilla/personal-radio#20 | Voz: cliente de Gemini TTS y D4 verificado | `eed628d` |
+| Fedemedinilla/personal-radio#21 | Mezcla con loudnorm, bucket `episodes-audio` y `audio_path` | `697e3c8` |
+| Fedemedinilla/personal-radio#22 | `build-episode` conecta voz, mezcla y subida | `50624f0` |
+| (este PR) | Pestaña Radio: reproductor, Media Session y luz entre hojas (radio-3, diseno-5) | — |
+
+Decisiones de Federico (19/12, vía el Manager):
+
+1. **Registro de gasto:** las tablas del gateway se escriben con supabase-js y la service role, sin secret nuevo. Tope inicial: US$ 1 por episodio y US$ 10 por mes (`supabase/migrations/20261218000000_llm_ledger.sql:526`). El workflow va a llevar `concurrency`.
+2. **Voz:** `gemini-3.8-flash-tts` con Aoede y Puck por ahora, en una constante fácil de cambiar (`src/lib/voice.ts:37`). Las voces definitivas las elige Federico escuchando en AI Studio antes del primer episodio real.
+3. **Clave de Gemini del nivel pago**, porque en el gratis Google usa los datos para mejorar sus productos. La carga Federico, nunca por el chat.
+4. **`audio_url` pasa a `audio_path`:** la columna guarda la ruta dentro del bucket privado y la app firma la dirección al mostrarla (`supabase/migrations/20261219000100_episodes_audio_path.sql:8`).
+5. **Intro y outro:** ninguna por ahora. La mezcla las suma solo si existen en `assets/` del bucket.
+6. **Un episodio aparece recién el día que sale** (`publish_date <= hoy` en Buenos Aires), aunque se genere la noche anterior (`src/lib/episodes.ts:18`).
+7. **Abrir en Radio los días de episodio** va en un PR chico aparte, después de la pestaña Radio.
+8. **Un guion fuera de largo dos veces sale igual, con un aviso** (`src/lib/episode-pipeline.ts:91`). Si es inválido dos veces, corta y no guarda nada.
+9. **Sin `GEMINI_API_KEY`, el episodio sale sin audio** y lo avisa (`src/lib/episode-audio.ts:22`).
+
+Queda para después de este PR: abrir en Radio los días de episodio; el botón «Generar episodio ahora» y el workflow con `concurrency` y solo `workflow_dispatch` (radio-4); la primera corrida real con las claves en los Secrets. [SIN VERIFICAR] Todavía nada corrió contra Claude, Gemini, Supabase ni Open-Meteo reales.
+
 ## Archivos tocados
 
 - **Paleta:** `src/app/globals.css` (tokens, foco, animaciones y `.with-tabs`).

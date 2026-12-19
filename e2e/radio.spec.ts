@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { atNoonInBuenosAires, enterAsElla, expectNoA11yViolations } from './helpers';
 
 // Un episodio de muestra: 3 s de tono generado con ffmpeg, sin voz ni datos de nadie.
-const SAMPLE = readFileSync(new URL('./fixtures/muestra.mp3', import.meta.url));
+const SAMPLE = readFileSync(join(__dirname, 'fixtures', 'muestra.mp3'));
 const AUDIO_URL = 'http://localhost:3100/__muestra.mp3';
 
 const EPISODES = [
@@ -29,7 +30,19 @@ const EPISODES = [
 
 async function withEpisodes(page: Page, episodes: unknown[]) {
   await page.route('**/api/episodes', (r) => r.fulfill({ json: { episodes } }));
-  await page.route('**/__muestra.mp3', (r) => r.fulfill({ body: SAMPLE, contentType: 'audio/mpeg' }));
+  // Como Storage: responde por rangos, que es lo que el <audio> necesita para moverse en el archivo.
+  await page.route('**/__muestra.mp3', (r) => {
+    const range = /bytes=(\d+)-(\d*)/.exec(r.request().headers()['range'] ?? '');
+    const headers = { 'accept-ranges': 'bytes', 'content-type': 'audio/mpeg' };
+    if (!range) return r.fulfill({ body: SAMPLE, headers });
+    const start = Number(range[1]);
+    const end = range[2] ? Number(range[2]) : SAMPLE.length - 1;
+    return r.fulfill({
+      status: 206,
+      body: SAMPLE.subarray(start, end + 1),
+      headers: { ...headers, 'content-range': `bytes ${start}-${end}/${SAMPLE.length}` },
+    });
+  });
 }
 
 test.beforeEach(async ({ page }) => {

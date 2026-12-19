@@ -13,6 +13,7 @@ test('Pausa pasa axe y muestra el aviso', async ({ page }) => {
 });
 
 test('Radio sin episodios pasa axe', async ({ page }) => {
+  await page.route('**/api/episodes', (r) => r.fulfill({ json: { episodes: [] } }));
   await enterAsElla(page, '/radio');
   await expect(page.getByText('Todavía no hay episodios')).toBeVisible();
   await expectNoA11yViolations(page);
