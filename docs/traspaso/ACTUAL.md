@@ -1,6 +1,8 @@
-# Traspaso · personal-radio · etapas 3 y 4, más lo previo a la etapa 2
+# Traspaso · personal-radio · etapa 2 en código, falta lo real
 
-17/12/2026 · La etapa 3 quedó completa con el buzón «Para Fede» (#9). En la noche del 17/12 entraron seis PR más (#10 a #15) con lo que la etapa 2 va a usar y no depende de las listas. La etapa 2 sigue esperando las listas de Federico.
+19/12/2026 · La etapa 2 está mergeada hasta radio-4 (#17 a #25). Todo lo del código está; lo que falta es de Federico: Vercel, las claves, las migraciones, la primera corrida real y la prueba en un iPhone (diseno-6). Web Push (paso 6) no arranca hasta que Federico lo pida.
+
+Antes, el 17/12, quedó completa la etapa 3 con el buzón «Para Fede» (#9), y entraron #10 a #15 con lo que la etapa 2 iba a usar.
 
 ## Objetivo
 
@@ -31,14 +33,12 @@ Cada paso salió en su propio PR, con su test en rojo primero, y el mapa del roa
   | Fedemedinilla/personal-radio#11 | `/fede`: cargar temas y recomendaciones | `21aac55` |
   | Fedemedinilla/personal-radio#14 | Job `e2e`: Playwright con axe, iPhone 15 emulado | `b7cac5b` |
 
+- **Etapa 2:** ver la tabla de «Etapa 2: decisiones y avance», más abajo. radio-2, radio-3, radio-4 y diseno-5 están en verde.
 - **En curso:** nada.
 - **No empezado:**
-  - Etapa 2 (radio-1 a radio-4): espera las listas.
-    - Ya están el clima (#12), el contrato del guion (#13) y la carga de listas en `/fede` (#11), que es parte de radio-4.
-    - Faltan el pipeline, la pestaña Radio con el reproductor y el botón manual.
-  - Luz entre hojas (diseno-5): va con la pantalla Radio de la etapa 2.
+  - radio-1 sigue «en espera»: las listas de temas y recomendaciones. El episodio sale igual sin ellas.
   - Prueba en iPhone real (diseno-6): la hace Federico cuando Vercel publique la app.
-  - Etapa 5.
+  - Etapa 5 (después-1 a después-4), con Web Push. No se arranca sin el pedido de Federico.
 
 ## Decisiones tomadas en esta sesión
 
@@ -71,7 +71,7 @@ Federico decidió el 18/12 que la etapa 2 avance sin las listas: los bloques 3 y
 | Fedemedinilla/personal-radio#22 | `build-episode` conecta voz, mezcla y subida | `50624f0` |
 | Fedemedinilla/personal-radio#23 | Pestaña Radio: reproductor, Media Session y luz entre hojas (radio-3, diseno-5) | `66ca8f6` |
 | Fedemedinilla/personal-radio#24 | Abrir en Radio los días de episodio | `a09be31` |
-| (este PR) | Botón «Generar episodio ahora» y workflow del episodio (radio-4) | — |
+| Fedemedinilla/personal-radio#25 | Botón «Generar episodio ahora» y workflow del episodio (radio-4) | `8086a42` |
 
 Decisiones de Federico (19/12, vía el Manager):
 
@@ -90,7 +90,7 @@ Decisiones de Federico (19/12, vía el Manager):
 10. **El workflow del episodio arranca solo a mano** (`.github/workflows/episode.yml:6`), sin cron por ahora. Corre de a uno y un segundo pedido espera en vez de cortar el primero (`.github/workflows/episode.yml:21`). Los inputs entran por `env` y nunca se escriben en el shell (`.github/workflows/episode.yml:45`).
 11. **Sin fecha, el botón arma el próximo día de episodio**, lo mismo que hace el script (`src/lib/episode-pipeline.ts:187`). La casilla «Rehacerlo aunque ya exista» manda `force` (`src/components/FedeEpisodeButton.tsx:24`). Si ya hay una corrida en cola o en curso, la ruta responde 409 y no dispara otra (`src/app/api/fede/episode/route.ts:17`).
 
-Queda para después de este PR: la primera corrida real con las claves en los Secrets, y Web Push (paso 6).
+CI de main sobre `8086a42`: `app`, `db` y `e2e` success. Queda la primera corrida real con las claves. Web Push (paso 6) espera el pedido de Federico.
 
 Para usar el botón, Federico carga (nunca por el chat):
 - en Vercel, `GITHUB_TOKEN` (fine-grained, solo este repo, solo `actions:write`) y `GITHUB_REPO` (`dueño/personal-radio`), que lee la ruta (`src/app/api/fede/episode/route.ts:16`);
@@ -163,22 +163,34 @@ Lo hace Federico:
 
 1. **Las listas de temas y recomendaciones** (SPEC §3, bloques 3 y 4) y el contexto personal para `settings.context_md`.
    - Se cargan desde `/fede`, nunca en el repo.
-   - Listo cuando las listas están en la base y la etapa 2 arranca.
+   - No bloquean: sin ellas el episodio sale igual y se saltean los bloques 3 y 4.
+   - Listo cuando las listas están en la base y radio-1 sale de «en espera».
 2. **Conectar el repo en Vercel.**
    - Listo cuando `gh api repos/Fedemedinilla/personal-radio/deployments` devuelve al menos un deploy de producción.
 3. **Cargar las 5 claves en Vercel:** `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_ACCESS_TOKEN` (32 caracteres o más), `ADMIN_PIN` (4 dígitos) y `COOKIE_SECRET`.
    - Listo cuando la app publicada no responde 503 y `/?key=…` deja entrar.
-4. **Aplicar las dos migraciones** a la base real, en este orden y antes del primer deploy, en una sesión dedicada y con su pedido explícito:
+4. **Aplicar las cinco migraciones** a la base real, en este orden y antes del primer deploy, en una sesión dedicada y con su pedido explícito:
    1. `supabase/migrations/20261215000000_dia1_schema.sql`;
-   2. `supabase/migrations/20261216000000_para_fede.sql`. Sin esta, `GET /api/notes` falla porque filtra por `recipient`.
-   - Listo cuando `/fede` muestra el buzón y `GET /api/notes` responde 200.
+   2. `supabase/migrations/20261216000000_para_fede.sql`. Sin esta, `GET /api/notes` falla porque filtra por `recipient`;
+   3. `supabase/migrations/20261218000000_llm_ledger.sql`, el registro de gasto con los topes;
+   4. `supabase/migrations/20261219000000_episodes_audio_bucket.sql`, el bucket privado del audio;
+   5. `supabase/migrations/20261219000100_episodes_audio_path.sql`, el paso de `audio_url` a `audio_path`.
+   - Listo cuando `/fede` muestra el buzón, `GET /api/notes` responde 200 y `GET /api/episodes` responde 200.
 5. **Prueba en un iPhone real** (diseno-6), siguiendo `docs/prueba-iphone.md`: instalar desde Safari, Pausa con la pantalla encendida, modo noche después de las 21, y «Reducir movimiento» activado.
    - Listo cuando cada punto de «Afirmaciones sin verificar» queda confirmado o con su arreglo.
 
-Lo hace la próxima sesión, con las listas:
+6. **Las claves del episodio**, nunca por el chat:
+   - en Vercel, `GITHUB_TOKEN` (fine-grained, solo este repo, solo `actions:write`) y `GITHUB_REPO`, para el botón de `/fede`;
+   - en los Secrets de GitHub, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY` y `GEMINI_API_KEY` (nivel pago);
+   - antes, elegir las dos voces en AI Studio y avisar para cambiar `DEFAULT_VOICE_CONFIG` (`src/lib/voice.ts:37`).
+   - Listo cuando el botón «Generar episodio ahora» responde «Listo, se está generando» y no un error.
+7. **La primera corrida real del episodio**, desde el botón o desde Actions (workflow «Episodio»).
+   - Listo cuando la corrida termina en success, el episodio aparece en Radio el día que sale y el audio suena.
+   - Ahí se confirman o se arreglan los [SIN VERIFICAR] de Claude, Gemini, Supabase Storage y Open-Meteo.
 
-6. **Etapa 2:** pipeline del episodio, pestaña Radio con reproductor y Media Session, y el botón manual en `/fede`. El pipeline usa `fetchWeather` (#12) y `parseScript` (#13), y lee las listas que carga `/fede` (#11). Ahí entran también la luz entre hojas (diseno-5) y abrir en Radio los días de episodio.
-   - Al elegir las notas para el guion, filtrar `author = 'ella'` **y `recipient = 'board'`**. Si no, el buzón entraría al prompt, y el check `notes_inbox_not_in_episode` haría fallar el paso a `included`.
+Lo hace la próxima sesión, solo si Federico lo pide:
+
+8. **Web Push** (después-2) y el cron automático (después-1).
 
 ## Riesgos y dudas abiertas
 
@@ -196,6 +208,6 @@ Lo hace la próxima sesión, con las listas:
 
 - Archivo: `roadmap-2026/mapas/personal-radio/mapa-roadmap.html`.
 - Artefacto: https://claude.ai/artifact/TA9Sa2ZnUR8TjG2nYveKZT
-- Pasos que pasaron a verde: diseno-1, diseno-2, diseno-3, diseno-4, bienestar-1, bienestar-2, bienestar-3 y bienestar-4. La etapa 3 está completa.
-- Estado: 14 hechos, 1 en espera (radio-1, las listas) y 9 pendientes.
-- PRs del mapa: Fedemedinilla/roadmap-2026#66 a #73, todos mergeados.
+- Pasos que pasaron a verde: diseno-1 a diseno-5, bienestar-1 a bienestar-4, y radio-2 a radio-4.
+- Estado en main (`e7c5284`): 18 hechos, 1 en espera (radio-1, las listas) y 5 pendientes (diseno-6 y después-1 a después-4).
+- PRs del mapa: Fedemedinilla/roadmap-2026#66 a #73, más #81, #85, #86 y #88 a #92, todos mergeados (#82 a #84 y #87 son de otro repo).
