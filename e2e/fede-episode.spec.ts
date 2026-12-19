@@ -15,7 +15,7 @@ test('«Generar episodio ahora» manda force y avisa que ya se está generando',
   await page.goto('/fede');
   await page.getByLabel('Rehacerlo aunque ya exista').check();
   await page.getByRole('button', { name: 'Generar episodio ahora' }).click();
-  await expect(page.getByRole('status')).toContainText('En unos minutos aparece en Radio');
+  await expect(page.getByRole('region', { name: 'Episodio' }).getByRole('status')).toContainText('En unos minutos aparece en Radio');
   expect(body).toEqual({ force: true });
   await expectNoA11yViolations(page);
 });
@@ -26,6 +26,6 @@ test('si ya hay uno generándose, lo dice y no rompe', async ({ page }) => {
   );
   await page.goto('/fede');
   await page.getByRole('button', { name: 'Generar episodio ahora' }).click();
-  await expect(page.getByRole('status')).toContainText('Ya se está generando un episodio');
+  await expect(page.getByRole('region', { name: 'Episodio' }).getByRole('status')).toContainText('Ya se está generando un episodio');
   await expect(page.getByRole('button', { name: 'Generar episodio ahora' })).toBeEnabled();
 });
