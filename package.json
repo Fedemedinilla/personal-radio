@@ -14,6 +14,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@fedemedinilla/claude-gateway": "0.2.0",
     "@supabase/supabase-js": "^2.120.1",
     "next": "16.5.2",
     "react": "19.3.1",
@@ -23,6 +24,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
+    "@electric-sql/pglite": "0.6.1",
     "@fedemedinilla/slop-lint": "^0.3.0",
     "@playwright/test": "1.63.0",
     "@tailwindcss/turbopack": "4.3.3",
@@ -32,6 +34,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.2",
     "tailwindcss": "4.3.3",
+    "tsx": "4.23.16",
     "typescript": "^5",
     "vitest": "^5.1.2"
   },
