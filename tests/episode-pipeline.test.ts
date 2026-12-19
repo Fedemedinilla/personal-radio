@@ -291,3 +291,65 @@ describe('runEpisode', () => {
     expect(await runEpisode(d, {})).toMatchObject({ status: 'published', date: '2027-01-18' });
   });
 });
+
+// --- Voz, mezcla y subida (pasos 3 y 4) ---------------------------------------------------------
+
+describe('runEpisode con audio', () => {
+  function audio(fail: Partial<Record<'synthesize' | 'mix' | 'upload', string>> = {}) {
+    const calls: string[] = [];
+    return {
+      calls,
+      deps: {
+        async synthesize(dialogue: readonly { text: string }[]) {
+          calls.push(`synthesize ${dialogue.length}`);
+          if (fail.synthesize) throw new Error(fail.synthesize);
+          return { wav: Buffer.from('wav'), durationSec: 290 };
+        },
+        async mix(wav: Buffer) {
+          calls.push(`mix ${wav.toString()}`);
+          if (fail.mix) throw new Error(fail.mix);
+          return { audio: Buffer.from('mp3'), durationSec: 301.6 };
+        },
+        async upload(date: string, file: Buffer) {
+          calls.push(`upload ${date} ${file.toString()}`);
+          if (fail.upload) throw new Error(fail.upload);
+          return `episodes/${date}.mp3`;
+        },
+      },
+    };
+  }
+
+  const episodeRow = async () =>
+    (await db.query<{ audio_url: string | null; duration_sec: number | null }>('select audio_url, duration_sec from public.episodes where publish_date = $1', [DATE]))
+      .rows[0];
+
+  it('pasa el diálogo a voz, lo mezcla, lo sube y guarda la ruta y la duración', async () => {
+    const a = audio();
+    const { deps: d, lines } = deps([payload()]);
+    const result = await runEpisode({ ...d, audio: a.deps }, { date: DATE });
+    expect(a.calls).toEqual(['synthesize 10', 'mix wav', `upload ${DATE} mp3`]);
+    expect(result).toMatchObject({ status: 'published', audio: true });
+    expect(await episodeRow()).toEqual({ audio_url: `episodes/${DATE}.mp3`, duration_sec: 302 });
+    expect(lines.join('\n')).not.toMatch(/sin audio/);
+  });
+
+  for (const step of ['synthesize', 'mix', 'upload'] as const) {
+    it(`si falla ${step}, el episodio sale igual, sin audio, y queda el log`, async () => {
+      await seedNotes();
+      const a = audio({ [step]: 'se cayó' });
+      const { deps: d, lines } = deps([payload()]);
+      const result = await runEpisode({ ...d, audio: a.deps }, { date: DATE });
+      expect(result).toMatchObject({ status: 'published', audio: false });
+      expect(await episodeRow()).toEqual({ audio_url: null, duration_sec: null });
+      expect(lines.join('\n')).toMatch(/sin audio.*se cayó/);
+      // El guion salió: las notas entran igual.
+      expect(await statusOf('Comprar hilo verde')).toMatchObject({ status: 'included' });
+    });
+  }
+
+  it('sin las piezas de audio, sale sin audio y lo dice', async () => {
+    const { deps: d, lines } = deps([payload()]);
+    expect(await runEpisode(d, { date: DATE })).toMatchObject({ status: 'published', audio: false });
+    expect(lines.join('\n')).toMatch(/sin audio/);
+  });
+});
