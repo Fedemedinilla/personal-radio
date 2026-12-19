@@ -1,0 +1,55 @@
+name: Episodio
+
+# Arma un episodio a pedido: lo dispara el botón «Generar episodio ahora» de /fede, o se
+# corre a mano desde Actions. Sin horario automático por ahora.
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Fecha del episodio (YYYY-MM-DD). Vacía: el próximo día de episodio.'
+        required: false
+        default: ''
+        type: string
+      force:
+        description: 'Rehacerlo aunque ya exista'
+        required: false
+        default: false
+        type: boolean
+
+# De a uno: el ledger del gateway no reserva (ver src/lib/ledger.ts), y un segundo pedido
+# espera en vez de cortar el que está corriendo.
+concurrency:
+  group: episode
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: ffmpeg para la mezcla
+        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      # Los inputs entran por env y nunca se escriben en el shell; la fecha la valida el script.
+      # El log no lleva datos personales: los logs de Actions de un repo público se ven.
+      - name: Armar el episodio
+        env:
+          EPISODE_DATE: ${{ inputs.date }}
+          EPISODE_FORCE: ${{ inputs.force }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          args=()
+          if [ -n "$EPISODE_DATE" ]; then args+=(--date "$EPISODE_DATE"); fi
+          if [ "$EPISODE_FORCE" = "true" ]; then args+=(--force); fi
+          npx tsx scripts/build-episode.ts "${args[@]}"

@@ -8,7 +8,9 @@ type ServerVar =
   | 'SUPABASE_SERVICE_ROLE_KEY'
   | 'APP_ACCESS_TOKEN'
   | 'ADMIN_PIN'
-  | 'COOKIE_SECRET';
+  | 'COOKIE_SECRET'
+  | 'GITHUB_TOKEN'
+  | 'GITHUB_REPO';
 
 export class MissingEnvError extends Error {
   constructor(name: string) {
