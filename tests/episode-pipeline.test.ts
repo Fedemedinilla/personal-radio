@@ -198,9 +198,9 @@ describe('runEpisode', () => {
     expect(body).not.toContain('Para vos, gracias por el mate'); // buzón
     expect(body).not.toContain('Ya lo hice'); // hecha
 
-    const ep = (await db.query<{ id: string; title: string; audio_url: string | null }>('select id, title, audio_url from public.episodes where publish_date = $1', [DATE])).rows[0];
+    const ep = (await db.query<{ id: string; title: string; audio_path: string | null }>('select id, title, audio_path from public.episodes where publish_date = $1', [DATE])).rows[0];
     expect(ep?.title).toBe('Edición lunes: arrancamos livianos');
-    expect(ep?.audio_url).toBeNull();
+    expect(ep?.audio_path).toBeNull();
     expect(await statusOf('Comprar hilo verde')).toEqual({ status: 'included', episode_id: ep?.id });
     expect(await statusOf('Te quiero mucho, sorpresa')).toEqual({ status: 'included', episode_id: ep?.id });
     expect(await statusOf('Para vos, gracias por el mate')).toEqual({ status: 'pending', episode_id: null });
@@ -320,7 +320,7 @@ describe('runEpisode con audio', () => {
   }
 
   const episodeRow = async () =>
-    (await db.query<{ audio_url: string | null; duration_sec: number | null }>('select audio_url, duration_sec from public.episodes where publish_date = $1', [DATE]))
+    (await db.query<{ audio_path: string | null; duration_sec: number | null }>('select audio_path, duration_sec from public.episodes where publish_date = $1', [DATE]))
       .rows[0];
 
   it('pasa el diálogo a voz, lo mezcla, lo sube y guarda la ruta y la duración', async () => {
@@ -329,7 +329,7 @@ describe('runEpisode con audio', () => {
     const result = await runEpisode({ ...d, audio: a.deps }, { date: DATE });
     expect(a.calls).toEqual(['synthesize 10', 'mix wav', `upload ${DATE} mp3`]);
     expect(result).toMatchObject({ status: 'published', audio: true });
-    expect(await episodeRow()).toEqual({ audio_url: `episodes/${DATE}.mp3`, duration_sec: 302 });
+    expect(await episodeRow()).toEqual({ audio_path: `episodes/${DATE}.mp3`, duration_sec: 302 });
     expect(lines.join('\n')).not.toMatch(/sin audio/);
   });
 
@@ -340,7 +340,7 @@ describe('runEpisode con audio', () => {
       const { deps: d, lines } = deps([payload()]);
       const result = await runEpisode({ ...d, audio: a.deps }, { date: DATE });
       expect(result).toMatchObject({ status: 'published', audio: false });
-      expect(await episodeRow()).toEqual({ audio_url: null, duration_sec: null });
+      expect(await episodeRow()).toEqual({ audio_path: null, duration_sec: null });
       expect(lines.join('\n')).toMatch(/sin audio.*se cayó/);
       // El guion salió: las notas entran igual.
       expect(await statusOf('Comprar hilo verde')).toMatchObject({ status: 'included' });
