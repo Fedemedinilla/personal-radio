@@ -1,0 +1,293 @@
+import { readFileSync } from 'node:fs';
+import type { PGlite } from '@electric-sql/pglite';
+import { CapError, createClaudeClient, createGateway, systemClock } from '@fedemedinilla/claude-gateway';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { nextEpisodeDate } from '@/lib/episode-date';
+import { buildEpisodePrompt } from '@/lib/episode-prompt';
+import { runEpisode } from '@/lib/episode-pipeline';
+import { createLedgerStores } from '@/lib/ledger';
+import type { EpisodeSources, ScriptPayload, WeatherDay } from '@/lib/types';
+import { parseForecast } from '@/lib/weather';
+import { openSupabaseDb, supabaseOverPglite } from './support/pglite-supabase';
+
+let db: PGlite;
+beforeAll(async () => {
+  db = await openSupabaseDb();
+});
+afterAll(async () => {
+  await db.close();
+});
+beforeEach(async () => {
+  await db.exec(`
+    truncate public.llm_usage, public.notes, public.episodes, public.topics, public.recommendations cascade;
+    update public.llm_global_caps set per_job_usd = 1.00, monthly_usd = 10.00;
+    update public.settings set context_md = '';
+  `);
+});
+
+const DATE = '2027-01-18'; // lunes
+const NOW = new Date('2027-01-17T23:00:00Z'); // domingo 20:00 en Buenos Aires
+
+// --- Claude falso -------------------------------------------------------------------------------
+
+function words(n: number, word = 'hola'): string {
+  return Array.from({ length: n }, () => word).join(' ');
+}
+
+function payload(partial: Partial<ScriptPayload> = {}, totalWords = 700): ScriptPayload {
+  const lines = 10;
+  const per = Math.floor(totalWords / lines);
+  return {
+    title: 'Edición lunes: arrancamos livianos',
+    daily_phrase: 'Hoy alcanza con una cosa bien hecha.',
+    summary_md: '- El clima.\n- Tus pendientes.',
+    dialogue: Array.from({ length: lines }, (_, i) => ({ speaker: i % 2 ? ('HostB' as const) : ('HostA' as const), text: words(per) })),
+    ...partial,
+  };
+}
+
+function apiMessage(body: unknown) {
+  return {
+    id: 'msg_fake',
+    type: 'message',
+    role: 'assistant',
+    model: 'claude-sonnet-5-5',
+    content: [{ type: 'text', text: JSON.stringify(body), citations: null }],
+    stop_reason: 'end_turn',
+    stop_details: null,
+    stop_sequence: null,
+    container: null,
+    context_management: null,
+    diagnostics: null,
+    usage: {
+      input_tokens: 4000,
+      output_tokens: 2000,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 0,
+      cache_creation: null,
+      server_tool_use: null,
+      service_tier: 'standard',
+      inference_geo: null,
+      iterations: null,
+      output_tokens_details: null,
+      fallback_credit: null,
+      speed: null,
+    },
+  };
+}
+
+interface FakeClaude {
+  /** El cuerpo de cada pedido que llegó a Claude, como texto. */
+  readonly requests: string[];
+}
+
+function deps(replies: unknown[], weather: WeatherDay | null = null) {
+  const claude: FakeClaude = { requests: [] };
+  const fetchFake = async (_url: string | URL | Request, init?: RequestInit) => {
+    claude.requests.push(String(init?.body ?? ''));
+    const next = replies.shift();
+    if (next === undefined) throw new Error('Claude falso: no esperaba otra llamada');
+    return new Response(JSON.stringify(apiMessage(next)), { status: 200, headers: { 'content-type': 'application/json', 'request-id': 'req' } });
+  };
+  const fake = supabaseOverPglite(db);
+  const quiet = { log: () => {} };
+  const gateway = createGateway({
+    client: createClaudeClient({ apiKey: 'test-key', timeoutMs: 5_000, baseURL: 'http://claude.invalid', fetch: fetchFake as typeof fetch }),
+    clock: systemClock,
+    ...createLedgerStores(fake.client),
+    notices: quiet,
+    failures: quiet,
+    timeZone: 'America/Argentina/Buenos_Aires',
+    timeoutMs: 10_000,
+  });
+  const lines: string[] = [];
+  return {
+    claude,
+    lines,
+    deps: { db: fake.client, gateway, weather: async () => weather, now: () => NOW, log: (l: string) => lines.push(l) },
+  };
+}
+
+async function seedNotes() {
+  await db.exec(`
+    insert into public.notes (content, author, recipient, status, created_at) values
+      ('Comprar hilo verde', 'ella', 'board', 'pending', '2027-01-15T12:00:00Z'),
+      ('Llamar a la veterinaria', 'ella', 'board', 'pending', '2027-01-16T12:00:00Z'),
+      ('Ya lo hice', 'ella', 'board', 'done', '2027-01-14T12:00:00Z'),
+      ('Para vos, gracias por el mate', 'ella', 'fede', 'pending', '2027-01-16T13:00:00Z'),
+      ('Te quiero mucho, sorpresa', 'fede', 'board', 'pending', '2027-01-16T14:00:00Z');
+  `);
+}
+
+const statusOf = async (content: string) =>
+  (await db.query<{ status: string; episode_id: string | null }>('select status, episode_id from public.notes where content = $1', [content])).rows[0];
+
+// --- Fecha ----------------------------------------------------------------------------------------
+
+describe('nextEpisodeDate', () => {
+  it('la noche anterior a un lunes, miércoles o viernes devuelve ese día, en hora de Buenos Aires', () => {
+    expect(nextEpisodeDate(new Date('2027-01-17T23:00:00Z'))).toBe('2027-01-18'); // domingo 20:00 → lunes
+    // Domingo 22:00 en Buenos Aires ya es lunes 01:00 UTC: tiene que dar el lunes, no el miércoles.
+    expect(nextEpisodeDate(new Date('2027-01-18T01:00:00Z'))).toBe('2027-01-18');
+    expect(nextEpisodeDate(new Date('2027-01-19T15:00:00Z'))).toBe('2027-01-20'); // martes → miércoles
+    expect(nextEpisodeDate(new Date('2027-01-21T15:00:00Z'))).toBe('2027-01-22'); // jueves → viernes
+    expect(nextEpisodeDate(new Date('2027-01-22T15:00:00Z'))).toBe('2027-01-25'); // viernes → lunes
+  });
+});
+
+// --- Prompt -----------------------------------------------------------------------------------------
+
+describe('buildEpisodePrompt', () => {
+  const base: EpisodeSources = {
+    date: DATE,
+    weather: null,
+    notes: [],
+    surprise: null,
+    topic: null,
+    recommendation: null,
+    context: '',
+  };
+
+  it('sin datos, saltea los bloques y lo dice', () => {
+    const p = buildEpisodePrompt(base);
+    expect(p.blocks).toEqual(['fecha']);
+    expect(p.user).not.toMatch(/Clima de hoy/);
+    expect(p.user).not.toMatch(/Tema para el dato curioso/);
+    expect(p.user).not.toMatch(/Recomendación/);
+    expect(p.user).toMatch(/lunes 18 de enero/);
+  });
+
+  it('con calor fuerte pide qué hacer, y con todos los datos arma cada bloque', () => {
+    const json: unknown = JSON.parse(readFileSync(new URL('./fixtures/open-meteo/verano-calor.json', import.meta.url), 'utf8'));
+    const weather = parseForecast(json, '2027-01-15');
+    const p = buildEpisodePrompt({
+      ...base,
+      weather,
+      notes: [{ id: 'n1', content: 'Comprar hilo verde' }],
+      surprise: { id: 'n2', content: 'Te quiero mucho' },
+      topic: { id: 't1', topic: 'Pulpos' },
+      recommendation: { id: 'r1', kind: 'book', title: 'Un libro de cuentos', note: 'para el colectivo' },
+      context: 'Le gusta caminar.',
+    });
+    expect(p.blocks).toEqual(['fecha', 'clima', 'notas', 'tema', 'recomendacion', 'sorpresa', 'contexto']);
+    expect(p.user).toMatch(/Atardecer: 20:08/);
+    expect(p.user).toMatch(/calor fuerte/i);
+    expect(p.user).toMatch(/UV.*extremo/i);
+    expect(p.user).toMatch(/Pulpos/);
+    expect(p.user).toMatch(/Libro: Un libro de cuentos/);
+    expect(p.system.join('\n')).toMatch(/110 caracteres/);
+    expect(p.system.join('\n')).toMatch(/HostA/);
+    expect(p.system[1]).toMatch(/Le gusta caminar/);
+  });
+});
+
+// --- Pipeline ---------------------------------------------------------------------------------------
+
+describe('runEpisode', () => {
+  it('sin clima y sin listas, el episodio sale igual y solo entran las notas pendientes del tablero', async () => {
+    await seedNotes();
+    const { deps: d, claude, lines } = deps([payload()]);
+    const result = await runEpisode(d, { date: DATE });
+
+    expect(result.status).toBe('published');
+    expect(claude.requests).toHaveLength(1);
+    const body = claude.requests[0] ?? '';
+    expect(body).toContain('Comprar hilo verde');
+    expect(body).toContain('Llamar a la veterinaria');
+    expect(body).toContain('Te quiero mucho, sorpresa');
+    expect(body).not.toContain('Para vos, gracias por el mate'); // buzón
+    expect(body).not.toContain('Ya lo hice'); // hecha
+
+    const ep = (await db.query<{ id: string; title: string; audio_url: string | null }>('select id, title, audio_url from public.episodes where publish_date = $1', [DATE])).rows[0];
+    expect(ep?.title).toBe('Edición lunes: arrancamos livianos');
+    expect(ep?.audio_url).toBeNull();
+    expect(await statusOf('Comprar hilo verde')).toEqual({ status: 'included', episode_id: ep?.id });
+    expect(await statusOf('Te quiero mucho, sorpresa')).toEqual({ status: 'included', episode_id: ep?.id });
+    expect(await statusOf('Para vos, gracias por el mate')).toEqual({ status: 'pending', episode_id: null });
+    expect(await statusOf('Ya lo hice')).toEqual({ status: 'done', episode_id: null });
+
+    expect(lines.filter((l) => /^\[\d\/5\]/.test(l))).toEqual([
+      '[1/5] Fetching sources...',
+      '[2/5] Writing script...',
+      '[3/5] Voice...',
+      '[4/5] Mixing...',
+      '[5/5] Publishing...',
+    ]);
+    expect(lines.join('\n')).toMatch(/clima: sin datos/);
+    expect(lines.join('\n')).toMatch(/tema: sin datos/);
+  });
+
+  it('con clima, tema y recomendación, los usa y los marca como usados', async () => {
+    const json: unknown = JSON.parse(readFileSync(new URL('./fixtures/open-meteo/invierno.json', import.meta.url), 'utf8'));
+    await db.exec(`
+      insert into public.topics (topic, last_used_at) values ('Faros', '2027-01-01T00:00:00Z'), ('Pulpos', null);
+      insert into public.recommendations (kind, title) values ('song', 'Una canción');
+    `);
+    const { deps: d, claude } = deps([payload()], parseForecast(json, '2027-07-10'));
+    await runEpisode(d, { date: DATE });
+    const body = claude.requests[0] ?? '';
+    expect(body).toContain('Pulpos'); // nunca usado: va primero
+    expect(body).not.toContain('Faros');
+    expect(body).toContain('Una canción');
+    expect(body).toContain('18:05');
+    const topic = (await db.query<{ topic: string; last_used_at: string | null }>("select topic, last_used_at from public.topics where topic = 'Pulpos'")).rows[0];
+    expect(topic?.last_used_at).not.toBeNull();
+    const rec = (await db.query<{ used_at: string | null }>('select used_at from public.recommendations')).rows[0];
+    expect(rec?.used_at).not.toBeNull();
+  });
+
+  it('si ya hay episodio para la fecha, no gasta nada; con force lo reemplaza', async () => {
+    const first = deps([payload()]);
+    await runEpisode(first.deps, { date: DATE });
+    const again = deps([]);
+    expect(await runEpisode(again.deps, { date: DATE })).toEqual({ status: 'skipped', reason: 'exists', date: DATE });
+    expect(again.claude.requests).toHaveLength(0);
+
+    const forced = deps([payload({ title: 'Edición lunes: otra versión' })]);
+    await runEpisode(forced.deps, { date: DATE, force: true });
+    const rows = (await db.query<{ title: string }>('select title from public.episodes')).rows;
+    expect(rows).toEqual([{ title: 'Edición lunes: otra versión' }]);
+  });
+
+  it('un guion inválido se reintenta una vez con los problemas, y el segundo sale bien', async () => {
+    const { deps: d, claude, lines } = deps([payload({ daily_phrase: 'x'.repeat(111) }), payload()]);
+    const result = await runEpisode(d, { date: DATE });
+    expect(result).toMatchObject({ status: 'published', attempts: 2 });
+    expect(claude.requests).toHaveLength(2);
+    expect(claude.requests[1]).toContain('daily_phrase');
+    expect(lines.join('\n')).toMatch(/guion inválido/);
+  });
+
+  it('dos guiones inválidos cortan: no hay episodio y las notas siguen pendientes', async () => {
+    await seedNotes();
+    const bad = payload({ dialogue: [{ speaker: 'HostA', text: 'solo' }, { speaker: 'HostA', text: 'yo' }] });
+    const { deps: d, claude } = deps([bad, bad]);
+    await expect(runEpisode(d, { date: DATE })).rejects.toThrow(/guion/);
+    expect(claude.requests).toHaveLength(2);
+    expect((await db.query('select 1 from public.episodes')).rows).toHaveLength(0);
+    expect(await statusOf('Comprar hilo verde')).toEqual({ status: 'pending', episode_id: null });
+  });
+
+  it('un guion fuera de largo se reintenta; si el segundo tampoco da, sale igual con un aviso', async () => {
+    const { deps: d, claude, lines } = deps([payload({}, 300), payload({}, 400)]);
+    const result = await runEpisode(d, { date: DATE });
+    expect(result).toMatchObject({ status: 'published', attempts: 2, words: 400 });
+    expect(claude.requests[1]).toMatch(/300 palabras/);
+    expect(lines.join('\n')).toMatch(/aviso: el guion quedó en 400 palabras/);
+  });
+
+  it('con el tope mensual agotado no llama a Claude y no guarda nada', async () => {
+    await db.exec('update public.llm_global_caps set monthly_usd = 0.01');
+    await db.exec(`insert into public.llm_usage (id, task, effort, prompt_version, model_requested, model_responded, cost_usd, max_tokens)
+      values ('00000000-0000-4000-8000-000000000001', 'episode-script', 'medium', 'episode@1', 'claude-sonnet-5-5', 'claude-sonnet-5-5', 0.05, 8000)`);
+    const { deps: d, claude } = deps([payload()]);
+    await expect(runEpisode(d, { date: DATE })).rejects.toBeInstanceOf(CapError);
+    expect(claude.requests).toHaveLength(0);
+    expect((await db.query('select 1 from public.episodes')).rows).toHaveLength(0);
+  });
+
+  it('sin fecha, toma el próximo día de episodio', async () => {
+    const { deps: d } = deps([payload()]);
+    expect(await runEpisode(d, {})).toMatchObject({ status: 'published', date: '2027-01-18' });
+  });
+});
