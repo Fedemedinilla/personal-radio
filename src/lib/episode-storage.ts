@@ -43,3 +43,13 @@ export async function signedAudioUrl(db: SupabaseClient, path: string): Promise<
   if (error || !data) return null;
   return data.signedUrl;
 }
+
+/** Firma varias rutas en un solo pedido. Si Storage falla, devuelve un mapa vacío: los episodios salen sin audio. */
+export async function signedAudioUrls(db: SupabaseClient, paths: readonly string[]): Promise<Map<string, string>> {
+  const urls = new Map<string, string>();
+  if (paths.length === 0) return urls;
+  const { data, error } = await db.storage.from(AUDIO_BUCKET).createSignedUrls([...paths], SIGNED_URL_SECONDS);
+  if (error || !data) return urls;
+  for (const item of data) if (item.path && item.signedUrl && !item.error) urls.set(item.path, item.signedUrl);
+  return urls;
+}
