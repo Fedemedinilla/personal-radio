@@ -10,12 +10,22 @@ import type { EpisodeSources, ScriptPayload, WeatherDay } from './types';
 // El pipeline del episodio (SPEC §3 y D2). Corre la noche anterior en GitHub Actions.
 // - Nada personal va al log: el repo es público y los logs de Actions también. Solo cantidades.
 // - Antes de gastar, mira si ya hay episodio para la fecha. El tope lo pone el gateway.
-// - Voz y mezcla (pasos 3 y 4) todavía no existen: el episodio sale con audio_url en null.
+// - Voz, mezcla y subida (pasos 3 y 4) son piezas inyectadas. Si falta una o falla, el episodio
+//   sale igual, sin audio (CLAUDE.md, regla 4): el guion ya está pago y la app lo muestra escrito.
 export const EPISODE_TASK = 'episode-script';
 export const EPISODE_MAX_TOKENS = 8000;
 
+/** Las piezas del audio. El CLI las arma con el cliente de voz, ffmpeg y el bucket. */
+export interface AudioDeps {
+  synthesize(dialogue: ScriptPayload['dialogue']): Promise<{ wav: Buffer; durationSec: number }>;
+  mix(voiceWav: Buffer): Promise<{ audio: Buffer; durationSec: number }>;
+  /** Sube el MP3 y devuelve la ruta dentro del bucket. */
+  upload(date: string, audio: Buffer): Promise<string>;
+}
+
 export interface EpisodeDeps {
   db: SupabaseClient;
+  audio?: AudioDeps;
   gateway: Gateway;
   weather: (date: string) => Promise<WeatherDay | null>;
   now: () => Date;
@@ -31,7 +41,7 @@ export interface EpisodeOptions {
 
 export type EpisodeResult =
   | { status: 'skipped'; reason: 'exists'; date: string }
-  | { status: 'published'; date: string; episodeId: string; attempts: number; words: number };
+  | { status: 'published'; date: string; episodeId: string; attempts: number; words: number; audio: boolean };
 
 async function episodeExists(db: SupabaseClient, date: string): Promise<boolean> {
   const { data, error } = await db.from('episodes').select('id').eq('publish_date', date).maybeSingle();
@@ -90,7 +100,44 @@ async function writeScript(deps: EpisodeDeps, sources: EpisodeSources): Promise<
   }
 }
 
-async function publish(deps: EpisodeDeps, sources: EpisodeSources, script: ScriptPayload): Promise<string> {
+interface PublishedAudio {
+  path: string;
+  durationSec: number;
+}
+
+/** Pasos 3 y 4. Nunca tira: una falla deja el log y el episodio sale sin audio. */
+async function makeAudio(deps: EpisodeDeps, date: string, script: ScriptPayload): Promise<PublishedAudio | null> {
+  const { audio, log } = deps;
+  log('[3/5] Voice...');
+  if (!audio) {
+    log('  sin las piezas de audio; el episodio sale sin audio');
+    log('[4/5] Mixing...');
+    return null;
+  }
+  let step = 'voz';
+  try {
+    const voice = await audio.synthesize(script.dialogue);
+    log(`  voz lista: ${Math.round(voice.durationSec)} s`);
+    log('[4/5] Mixing...');
+    step = 'mezcla';
+    const mixed = await audio.mix(voice.wav);
+    log(`  mezcla lista: ${Math.round(mixed.durationSec)} s, ${Math.round(mixed.audio.length / 1024)} KB`);
+    step = 'subida';
+    const path = await audio.upload(date, mixed.audio);
+    log('  audio subido');
+    return { path, durationSec: mixed.durationSec };
+  } catch (err) {
+    log(`  falló la ${step}; el episodio sale sin audio (${err instanceof Error ? err.message : 'error'})`);
+    return null;
+  }
+}
+
+async function publish(
+  deps: EpisodeDeps,
+  sources: EpisodeSources,
+  script: ScriptPayload,
+  audio: PublishedAudio | null,
+): Promise<string> {
   const { db } = deps;
   const { data, error } = await db
     .from('episodes')
@@ -101,8 +148,8 @@ async function publish(deps: EpisodeDeps, sources: EpisodeSources, script: Scrip
         daily_phrase: script.daily_phrase,
         summary_md: script.summary_md,
         script_json: script,
-        audio_url: null,
-        duration_sec: null,
+        audio_path: audio?.path ?? null,
+        duration_sec: audio ? Math.round(audio.durationSec) : null,
       },
       { onConflict: 'publish_date' },
     )
@@ -153,12 +200,9 @@ export async function runEpisode(deps: EpisodeDeps, opts: EpisodeOptions): Promi
   const script = await writeScript(deps, sources);
   deps.log(`  guion listo: ${script.words} palabras, ${script.payload.dialogue.length} líneas`);
 
-  deps.log('[3/5] Voice...');
-  deps.log('  todavía no hay voz; el episodio sale sin audio');
-  deps.log('[4/5] Mixing...');
-  deps.log('  sin audio no hay mezcla');
+  const audio = await makeAudio(deps, date, script.payload);
 
   deps.log('[5/5] Publishing...');
-  const episodeId = await publish(deps, sources, script.payload);
-  return { status: 'published', date, episodeId, attempts: script.attempts, words: script.words };
+  const episodeId = await publish(deps, sources, script.payload, audio);
+  return { status: 'published', date, episodeId, attempts: script.attempts, words: script.words, audio: audio !== null };
 }
