@@ -66,3 +66,58 @@ describe('paleta botánica', () => {
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(3);
   });
 });
+
+// Tema de noche (de 21 a 5 en Buenos Aires): las tres pestañas pasan al bosque y el
+// ámbar queda de acento. Los mismos tokens cambian de valor dentro de
+// :root[data-theme='night'], así que cada par de día tiene que pasar también de noche.
+const nightBlock = css.match(/:root\[data-theme='night'\]\s*\{([^}]*)\}/)?.[1] ?? '';
+
+function nightToken(name: string): string {
+  const m = nightBlock.match(new RegExp(`--color-${name}:\\s*(#[0-9a-fA-F]{6})`));
+  return m ? m[1] : token(name);
+}
+
+function nightContrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(nightToken(a)), luminance(nightToken(b))].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const NIGHT_TEXT: Array<[fg: string, bg: string]> = [
+  ...TEXT,
+  ['danger', 'paper'],
+  ...['butter', 'blush', 'sage', 'sky', 'lavender'].map((c): [string, string] => ['danger', c]),
+  // Botón activo con texto en papel encima (pestañas de Pausa, chips)
+  ['paper', 'leaf-deep'],
+];
+
+const NIGHT_GRAPHIC: Array<[fg: string, bg: string]> = [
+  ['leaf', 'paper'],
+  ['moss', 'paper'],
+  ['moss', 'forest'],
+  // De noche el ícono de la pestaña activa va en papel (night:text-paper)
+  ['paper', 'butter-edge'],
+  ['paper', 'sky-edge'],
+  ['paper', 'sage-edge'],
+];
+
+describe('paleta de noche', () => {
+  it('existe el bloque de noche y cambia el papel y el acento', () => {
+    expect(nightBlock).not.toBe('');
+    expect(nightToken('paper')).toBe(token('forest'));
+    expect(nightToken('leaf')).not.toBe(token('leaf'));
+  });
+
+  it.each(NIGHT_TEXT)('texto %s sobre %s llega a 4,5:1 de noche', (fg, bg) => {
+    expect(nightContrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(NIGHT_GRAPHIC)('gráfico %s sobre %s llega a 3:1 de noche', (fg, bg) => {
+    expect(nightContrast(fg, bg)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('el rojo de borrar también pasa de día', () => {
+    for (const bg of ['paper', 'butter', 'blush', 'sage', 'sky', 'lavender']) {
+      expect(contrast('danger', bg)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

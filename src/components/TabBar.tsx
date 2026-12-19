@@ -19,7 +19,7 @@ export function TabBar() {
   return (
     <nav
       aria-label="Secciones"
-      className="tab-bar fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-paper/95 backdrop-blur"
+      className="tab-bar fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-paper/95 backdrop-blur"
     >
       <ul className="mx-auto flex max-w-md justify-around px-2 pt-1.5">
         {TABS.map((tab) => {
@@ -37,7 +37,7 @@ export function TabBar() {
                 <span
                   className={`flex h-8 w-14 items-center justify-center rounded-full ${current ? NOTE_STYLES[tab.color].dot : ''}`}
                 >
-                  <Icon size={22} className={current ? 'text-leaf-deep' : undefined} />
+                  <Icon size={22} className={current ? 'text-leaf-deep night:text-paper' : undefined} />
                 </span>
                 {tab.label}
               </Link>

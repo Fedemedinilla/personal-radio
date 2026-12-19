@@ -56,6 +56,7 @@ Cada paso salió en su propio PR, con su test en rojo primero, y el mapa del roa
 12. **Umbrales del clima** (#12): calor desde 28 °C de sensación máxima y calor fuerte desde 32 °C; UV con la escala de la OMS. Son un criterio de la app, en constantes de `src/lib/weather.ts`.
 13. **Topes del guion** (#13): la frase va hasta 110 caracteres contados como graphemes, como pide el SPEC. El título, las líneas, el resumen y el largo del diálogo tienen topes propios, en constantes de `src/lib/script.ts`. Las 650 a 800 palabras avisan, pero no rechazan.
 14. **Playwright fijo en 1.63.0** (#14), la versión de los navegadores del contenedor. Un `overrides` en `package.json` alinea el `playwright-core` de `@axe-core/playwright`.
+15. **Tema de noche en toda la app** (direcciones 1 y 4 del informe de estética, elegidas por Federico el 19/12): de 21 a 5 en Buenos Aires, Notas, Radio y Pausa pasan al bosque `#14201a` con ámbar `#e6a95c` de acento. De día no cambia. El bosque sigue siendo naturaleza (D11) y el ámbar es la luz de la noche, sin blancos ni azules de fondo. Un script en línea pone `data-theme` antes de pintar (`src/lib/theme.ts`) y `ThemeSync` lo revisa cada minuto. `/fede` queda de día.
 
 ## Etapa 2: decisiones y avance (18 y 19/12)
 

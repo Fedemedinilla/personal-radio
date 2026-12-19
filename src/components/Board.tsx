@@ -369,7 +369,7 @@ function ColorPicker({ value, onChange, name }: { value: NoteColor; onChange: (c
           />
           <span
             aria-hidden
-            className={`size-7 rounded-full border border-black/10 ${NOTE_STYLES[c].dot} peer-checked:ring-2 peer-checked:ring-leaf peer-checked:ring-offset-2 peer-focus-visible:ring-2 peer-focus-visible:ring-leaf-deep`}
+            className={`size-7 rounded-full border border-ink/15 ${NOTE_STYLES[c].dot} peer-checked:ring-2 peer-checked:ring-leaf peer-checked:ring-offset-2 peer-focus-visible:ring-2 peer-focus-visible:ring-leaf-deep`}
           />
           <span className="sr-only">{NOTE_STYLES[c].label}</span>
         </label>
@@ -396,7 +396,7 @@ function NoteCard({
   return (
     <li className={`flex flex-col gap-3 rounded-2xl border-t-8 p-4 shadow-sm ${NOTE_STYLES[note.color].card} ${isDone ? 'opacity-60' : ''}`}>
       {note.status === 'included' && (
-        <span className="flex items-center gap-1.5 self-start rounded-full bg-white/75 px-3 py-1 text-xs font-semibold">
+        <span className="flex items-center gap-1.5 self-start rounded-full bg-paper/75 px-3 py-1 text-xs font-semibold">
           <IconMic size={14} className="text-leaf" />
           En tu episodio
         </span>
@@ -421,7 +421,7 @@ function NoteCard({
             if (!isDone) onDone?.(e.currentTarget.getBoundingClientRect());
             onUpdate(note.id, { status: isDone ? 'pending' : 'done' });
           }}
-          className="flex min-h-11 items-center gap-1.5 rounded-full px-3 font-semibold hover:bg-black/5"
+          className="flex min-h-11 items-center gap-1.5 rounded-full px-3 font-semibold hover:bg-ink/5"
         >
           {isDone ? (
             'Volver a pendiente'
@@ -436,22 +436,22 @@ function NoteCard({
           type="button"
           onClick={() => setPicking((v) => !v)}
           aria-expanded={picking}
-          className="min-h-11 rounded-full px-3 hover:bg-black/5"
+          className="min-h-11 rounded-full px-3 hover:bg-ink/5"
         >
           Color
         </button>
         <span className="flex-1" />
         {confirming ? (
           <>
-            <button type="button" onClick={() => onRemove(note.id)} className="min-h-11 rounded-full px-3 font-semibold text-red-700 hover:bg-black/5">
+            <button type="button" onClick={() => onRemove(note.id)} className="min-h-11 rounded-full px-3 font-semibold text-danger hover:bg-ink/5">
               Sí, borrar
             </button>
-            <button type="button" onClick={() => setConfirming(false)} className="min-h-11 rounded-full px-3 hover:bg-black/5">
+            <button type="button" onClick={() => setConfirming(false)} className="min-h-11 rounded-full px-3 hover:bg-ink/5">
               No
             </button>
           </>
         ) : (
-          <button type="button" onClick={() => setConfirming(true)} className="min-h-11 rounded-full px-3 text-muted hover:bg-black/5">
+          <button type="button" onClick={() => setConfirming(true)} className="min-h-11 rounded-full px-3 text-muted hover:bg-ink/5">
             Borrar
           </button>
         )}

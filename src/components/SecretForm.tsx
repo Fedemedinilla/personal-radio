@@ -65,7 +65,7 @@ export function SecretForm({ endpoint, field, label, placeholder, submitLabel, r
         className="min-h-12 rounded-xl border border-black/10 bg-white px-4 outline-none focus:border-leaf"
       />
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}

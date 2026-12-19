@@ -26,7 +26,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es-AR" className={`${sans.variable} ${serif.variable} antialiased`}>
+    <html lang="es-AR" suppressHydrationWarning className={`${sans.variable} ${serif.variable} antialiased`}>
       <body className="min-h-dvh bg-paper text-ink font-sans">{children}</body>
     </html>
   );
