@@ -1,10 +1,12 @@
 // Arma el episodio de la próxima fecha (SPEC D2). Lo corre GitHub Actions la noche anterior.
 //   npx tsx scripts/build-episode.ts [--date YYYY-MM-DD] [--force]
-// Lee NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY y ANTHROPIC_API_KEY del entorno: las claves
+// Lee NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY y GEMINI_API_KEY del entorno
+// (sin la de Gemini, el episodio sale sin audio): las claves
 // viven en los Secrets de GitHub, nunca en el repo. El log no lleva nada personal: los logs de
 // Actions de un repo público se ven.
 import { createClaudeClient, createGateway, jsonLinesLog, systemClock } from '@fedemedinilla/claude-gateway';
 import { createClient } from '@supabase/supabase-js';
+import { buildAudioDeps } from '@/lib/episode-audio';
 import { EPISODE_TIMEZONE } from '@/lib/episode-date';
 import { runEpisode, type EpisodeOptions } from '@/lib/episode-pipeline';
 import { createLedgerStores } from '@/lib/ledger';
@@ -48,7 +50,14 @@ async function main(): Promise<void> {
   });
   const log = (line: string) => console.log(line);
   const result = await runEpisode(
-    { db, gateway, weather: (date) => fetchWeather(date, fetch, log), now: () => new Date(), log },
+    {
+      db,
+      gateway,
+      audio: buildAudioDeps({ geminiKey: process.env.GEMINI_API_KEY, db, log }),
+      weather: (date) => fetchWeather(date, fetch, log),
+      now: () => new Date(),
+      log,
+    },
     opts,
   );
   log(result.status === 'published' ? `Listo: episodio ${result.date} publicado.` : `Nada que hacer para ${result.date}.`);
