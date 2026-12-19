@@ -16,7 +16,7 @@ const episode = (date: string) => ({
   audio_url: null,
 });
 
-async function setup(page: Page, { day, episodes, standalone = true }: { day: string; episodes: string[]; standalone?: boolean }) {
+async function setup(page: Page, { day, episodes, standalone = true }: { day: string; episodes: readonly string[]; standalone?: boolean }) {
   await page.clock.setFixedTime(new Date(`${day}T09:00:00-03:00`));
   if (standalone) {
     await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }));

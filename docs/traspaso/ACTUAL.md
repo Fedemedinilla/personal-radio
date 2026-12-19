@@ -69,7 +69,8 @@ Federico decidió el 18/12 que la etapa 2 avance sin las listas: los bloques 3 y
 | Fedemedinilla/personal-radio#20 | Voz: cliente de Gemini TTS y D4 verificado | `eed628d` |
 | Fedemedinilla/personal-radio#21 | Mezcla con loudnorm, bucket `episodes-audio` y `audio_path` | `697e3c8` |
 | Fedemedinilla/personal-radio#22 | `build-episode` conecta voz, mezcla y subida | `50624f0` |
-| (este PR) | Pestaña Radio: reproductor, Media Session y luz entre hojas (radio-3, diseno-5) | — |
+| Fedemedinilla/personal-radio#23 | Pestaña Radio: reproductor, Media Session y luz entre hojas (radio-3, diseno-5) | `66ca8f6` |
+| (este PR) | Abrir en Radio los días de episodio | — |
 
 Decisiones de Federico (19/12, vía el Manager):
 
@@ -79,11 +80,14 @@ Decisiones de Federico (19/12, vía el Manager):
 4. **`audio_url` pasa a `audio_path`:** la columna guarda la ruta dentro del bucket privado y la app firma la dirección al mostrarla (`supabase/migrations/20261219000100_episodes_audio_path.sql:8`).
 5. **Intro y outro:** ninguna por ahora. La mezcla las suma solo si existen en `assets/` del bucket.
 6. **Un episodio aparece recién el día que sale** (`publish_date <= hoy` en Buenos Aires), aunque se genere la noche anterior (`src/lib/episodes.ts:18`).
-7. **Abrir en Radio los días de episodio** va en un PR chico aparte, después de la pestaña Radio.
+7. **Abrir en Radio los días de episodio** se resuelve en el cliente, sin tocar el manifest ni el proxy. Abre sola en Radio solo si se cumplen las tres condiciones (`src/lib/open-radio.ts:21-25`):
+   - la app está instalada, no en una pestaña de Safari;
+   - es la primera vez del día: si después va a Notas, se queda ahí;
+   - el episodio de hoy ya salió.
 8. **Un guion fuera de largo dos veces sale igual, con un aviso** (`src/lib/episode-pipeline.ts:91`). Si es inválido dos veces, corta y no guarda nada.
 9. **Sin `GEMINI_API_KEY`, el episodio sale sin audio** y lo avisa (`src/lib/episode-audio.ts:22`).
 
-Queda para después de este PR: abrir en Radio los días de episodio; el botón «Generar episodio ahora» y el workflow con `concurrency` y solo `workflow_dispatch` (radio-4); la primera corrida real con las claves en los Secrets. [SIN VERIFICAR] Todavía nada corrió contra Claude, Gemini, Supabase ni Open-Meteo reales.
+Queda para después de este PR: el botón «Generar episodio ahora» y el workflow con `concurrency` y solo `workflow_dispatch` (radio-4); la primera corrida real con las claves en los Secrets. [SIN VERIFICAR] Todavía nada corrió contra Claude, Gemini, Supabase ni Open-Meteo reales.
 
 ## Archivos tocados
 
