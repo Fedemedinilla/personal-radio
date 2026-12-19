@@ -67,7 +67,7 @@ export interface ScriptPayload {
 Va en `supabase/migrations/`, con RLS en cada tabla y un test pgTAP por tabla: un rol que entra y uno que no. Todo el acceso pasa por las rutas de la API con la service role.
 
 - `notes`: `id`, `content`, `color` (`butter`, `blush`, `sage`, `sky`, `lavender`), `author` (`ella`, `fede`), `status` (`pending`, `included`, `done`), `episode_id`, `created_at`, `updated_at`.
-- `episodes`: `id`, `publish_date` (única), `title`, `daily_phrase`, `audio_url`, `duration_sec`, `summary_md`, `script_json`, `created_at`.
+- `episodes`: `id`, `publish_date` (única), `title`, `daily_phrase`, `audio_path` (ruta en el bucket privado `episodes-audio`), `duration_sec`, `summary_md`, `script_json`, `created_at`.
 - `push_subscriptions`: `id`, `endpoint` (único), `subscription`, `created_at`.
 - `topics` (nueva): `id`, `topic`, `last_used_at`. Se rotan: primero el que hace más tiempo que no se usa.
 - `recommendations` (nueva): `id`, `kind` (`song`, `book`, `film`, `place`), `title`, `note`, `used_at`.

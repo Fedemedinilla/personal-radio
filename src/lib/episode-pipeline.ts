@@ -148,7 +148,7 @@ async function publish(
         daily_phrase: script.daily_phrase,
         summary_md: script.summary_md,
         script_json: script,
-        audio_url: audio?.path ?? null,
+        audio_path: audio?.path ?? null,
         duration_sec: audio ? Math.round(audio.durationSec) : null,
       },
       { onConflict: 'publish_date' },
