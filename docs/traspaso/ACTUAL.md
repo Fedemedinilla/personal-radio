@@ -70,7 +70,8 @@ Federico decidió el 18/12 que la etapa 2 avance sin las listas: los bloques 3 y
 | Fedemedinilla/personal-radio#21 | Mezcla con loudnorm, bucket `episodes-audio` y `audio_path` | `697e3c8` |
 | Fedemedinilla/personal-radio#22 | `build-episode` conecta voz, mezcla y subida | `50624f0` |
 | Fedemedinilla/personal-radio#23 | Pestaña Radio: reproductor, Media Session y luz entre hojas (radio-3, diseno-5) | `66ca8f6` |
-| (este PR) | Abrir en Radio los días de episodio | — |
+| Fedemedinilla/personal-radio#24 | Abrir en Radio los días de episodio | `a09be31` |
+| (este PR) | Botón «Generar episodio ahora» y workflow del episodio (radio-4) | — |
 
 Decisiones de Federico (19/12, vía el Manager):
 
@@ -86,8 +87,16 @@ Decisiones de Federico (19/12, vía el Manager):
    - el episodio de hoy ya salió.
 8. **Un guion fuera de largo dos veces sale igual, con un aviso** (`src/lib/episode-pipeline.ts:91`). Si es inválido dos veces, corta y no guarda nada.
 9. **Sin `GEMINI_API_KEY`, el episodio sale sin audio** y lo avisa (`src/lib/episode-audio.ts:22`).
+10. **El workflow del episodio arranca solo a mano** (`.github/workflows/episode.yml:6`), sin cron por ahora. Corre de a uno y un segundo pedido espera en vez de cortar el primero (`.github/workflows/episode.yml:21`). Los inputs entran por `env` y nunca se escriben en el shell (`.github/workflows/episode.yml:45`).
+11. **Sin fecha, el botón arma el próximo día de episodio**, lo mismo que hace el script (`src/lib/episode-pipeline.ts:187`). La casilla «Rehacerlo aunque ya exista» manda `force` (`src/components/FedeEpisodeButton.tsx:24`). Si ya hay una corrida en cola o en curso, la ruta responde 409 y no dispara otra (`src/app/api/fede/episode/route.ts:17`).
 
-Queda para después de este PR: el botón «Generar episodio ahora» y el workflow con `concurrency` y solo `workflow_dispatch` (radio-4); la primera corrida real con las claves en los Secrets. [SIN VERIFICAR] Todavía nada corrió contra Claude, Gemini, Supabase ni Open-Meteo reales.
+Queda para después de este PR: la primera corrida real con las claves en los Secrets, y Web Push (paso 6).
+
+Para usar el botón, Federico carga (nunca por el chat):
+- en Vercel, `GITHUB_TOKEN` (fine-grained, solo este repo, solo `actions:write`) y `GITHUB_REPO` (`dueño/personal-radio`), que lee la ruta (`src/app/api/fede/episode/route.ts:16`);
+- en los Secrets de GitHub, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY` y `GEMINI_API_KEY`.
+
+[SIN VERIFICAR] El disparo real contra la API de GitHub: los tests usan respuestas armadas a mano. [SIN VERIFICAR] Todavía nada corrió contra Claude, Gemini, Supabase ni Open-Meteo reales.
 
 ## Archivos tocados
 
