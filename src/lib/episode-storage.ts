@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-// El audio vive en el bucket privado episodes-audio (migración 20261219000000). En episodes.audio_url
+// El audio vive en el bucket privado episodes-audio (migración 20261219000000). En episodes.audio_path
 // se guarda la ruta dentro del bucket, no una dirección: la app la firma cada vez que la muestra.
 export const AUDIO_BUCKET = 'episodes-audio';
 /** Lo que dura una dirección firmada. Alcanza para escuchar el episodio con pausas. */

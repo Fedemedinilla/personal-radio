@@ -51,7 +51,8 @@ export interface Episode {
   publish_date: string;
   title: string;
   daily_phrase: string;
-  audio_url: string | null;
+  /** Ruta dentro del bucket privado episodes-audio (episodes/YYYY-MM-DD.mp3); la app la firma. */
+  audio_path: string | null;
   duration_sec: number | null;
   summary_md: string;
   script_json: ScriptPayload;
