@@ -32,7 +32,7 @@ function runScript(iso: string) {
       setAttribute: (k: string, v: string) => (attrs[k] = v),
       removeAttribute: (k: string) => delete attrs[k],
     },
-    querySelector: (sel: string) => (sel === 'meta[name="theme-color"]' ? meta : null),
+    querySelectorAll: (sel: string) => (sel === 'meta[name="theme-color"]' ? [meta] : []),
   };
   runInNewContext(THEME_SCRIPT, { document, Date: FixedDate, Intl, setInterval: () => 0 });
   return { attrs, meta };

@@ -103,7 +103,7 @@ function DeleteButton({ onConfirm }: { onConfirm: () => Promise<void> }) {
   }
   return (
     <span className="flex shrink-0 gap-1">
-      <button type="button" onClick={() => void onConfirm()} className="min-h-11 rounded-full px-3 text-sm font-semibold text-red-700 hover:bg-black/5">
+      <button type="button" onClick={() => void onConfirm()} className="min-h-11 rounded-full px-3 text-sm font-semibold text-danger hover:bg-black/5">
         Sí, borrar
       </button>
       <button type="button" onClick={() => setConfirming(false)} className="min-h-11 rounded-full px-3 text-sm hover:bg-black/5">

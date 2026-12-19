@@ -11,7 +11,7 @@ export function NightPrompt({ onOpen, onDismiss }: { onOpen: () => void; onDismi
   return (
     <section
       aria-labelledby="night-prompt-title"
-      className="relative overflow-hidden rounded-2xl bg-forest p-4 text-forest-text shadow-sm [&_:focus-visible]:outline-sun"
+      className="relative overflow-hidden rounded-2xl border border-forest-muted/30 bg-forest p-4 text-forest-text shadow-sm [&_:focus-visible]:outline-sun"
     >
       <FernFrond className="absolute -right-3 -bottom-6 h-28 w-auto text-forest-leaf" />
       <div className="relative flex flex-col gap-3">

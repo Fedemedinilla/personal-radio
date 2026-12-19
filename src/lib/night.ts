@@ -1,9 +1,10 @@
 import { NOTE_MAX_LENGTH } from './types';
 
 // Modo noche (SPEC §5.1): de las 21 a las 5, hora de Buenos Aires.
-const TZ = 'America/Argentina/Buenos_Aires';
-const NIGHT_STARTS = 21;
-const NIGHT_ENDS = 5;
+export const NIGHT_TZ = 'America/Argentina/Buenos_Aires';
+export const NIGHT_STARTS = 21;
+export const NIGHT_ENDS = 5;
+const TZ = NIGHT_TZ;
 const STEP_PREFIX = '\nPrimer paso: ';
 
 function hourIn(date: Date): number {

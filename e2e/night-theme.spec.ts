@@ -33,7 +33,9 @@ test('a las 23:30 el tablero está en el tema de noche y pasa axe', async ({ pag
   await enterAsElla(page);
   await expect(page.getByText('Nota sky')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', /#14201a/i);
+  for (const meta of await page.locator('meta[name="theme-color"]').all()) {
+    await expect(meta).toHaveAttribute('content', /#14201a/i);
+  }
   await expectNoA11yViolations(page);
 });
 

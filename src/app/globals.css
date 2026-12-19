@@ -19,6 +19,9 @@
   --color-forest-muted: #a9bba9;
   --color-sun: #e9c46a;
 
+  /* Borrar y errores: rojo que pasa 4,5:1 sobre el papel y las notas */
+  --color-danger: #b91c1c;
+
   /* Paleta de Sticky Notes: fondo y borde superior más oscuro */
   --color-butter: #fff7d1;
   --color-butter-edge: #ffe66e;
@@ -33,6 +36,36 @@
 
   --font-sans: var(--font-sans-app), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-serif-app), ui-serif, Georgia, serif;
+}
+
+/*
+ * Tema de noche (de 21 a 5 en Buenos Aires): botánica de día y medianoche de noche.
+ * Las tres pestañas pasan al bosque y el ámbar queda de acento (botones, play).
+ * Lo marca src/lib/theme.ts con data-theme en <html>; tests/palette.test.ts
+ * controla que cada par de día pase también acá.
+ */
+@custom-variant night (&:where([data-theme='night'], [data-theme='night'] *));
+
+:root[data-theme='night'] {
+  --color-paper: #14201a;
+  --color-ink: #e6e0d4;
+  --color-muted: #a9b4a8;
+  --color-leaf: #e6a95c;
+  --color-leaf-deep: #8cc49a;
+  --color-moss: #7fa86a;
+  --color-fern: #26382e;
+  --color-danger: #f0a58e;
+  --color-butter: #302c1d;
+  --color-butter-edge: #e0c46a;
+  --color-blush: #342624;
+  --color-blush-edge: #e0a08c;
+  --color-sage: #21302a;
+  --color-sage-edge: #8cc49a;
+  --color-sky: #1f2c35;
+  --color-sky-edge: #8fb8cf;
+  --color-lavender: #2b2735;
+  --color-lavender-edge: #b9a8dc;
+  color-scheme: dark;
 }
 
 html {
