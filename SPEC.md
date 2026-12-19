@@ -110,7 +110,7 @@ Una barra fija abajo con tres pestañas, respetando el safe area: **Notas**, **R
   - Papel `#FAF7F2`, tinta `#2B2A28` y gris suave `#6B675F` (5,2:1 sobre papel; el `#77736B` de hoy no llega a 4,5:1).
   - Las cinco notas son butter, blush, sage, sky y lavender, con su borde más oscuro.
   - Cada pestaña tiene un color: Notas es butter, Radio es sky y Pausa es sage.
-- **Color de noche:** fondo `#1E1915`, nota `#2E261F`, texto `#EFE4D6` y luz `#E9C46A`. Sin blancos ni azules.
+- **Color de noche:** de 21 a 5 (hora de Buenos Aires) toda la app (Notas, Radio y Pausa) pasa al bosque de noche, con el ámbar como acento. Sin blancos puros ni azules de fondo; las notas conservan su tono, oscurecido. `/fede` queda siempre de día.
 - **Tipografía:** Fraunces 600 para la frase del día y los títulos (28 a 40 px). Plus Jakarta Sans para el resto: cuerpo de 16 a 17 px y etiquetas de 13 px como mínimo.
 - **Forma:** radio de 16 en las tarjetas, botones en forma de píldora, el borde superior de 8 px y sin sombras fuertes. Espacios en escala de 4, 8, 12, 16, 24 y 32.
 - **Movimiento:** lento y orgánico (D11). Con «Reducir movimiento» se apaga y se cambia por estados quietos. Sin vibraciones.
@@ -120,7 +120,7 @@ Una barra fija abajo con tres pestañas, respetando el safe area: **Notas**, **R
   - `leaf-deep` `#1F4A2B`: texto verde, foco visible y estado presionado.
   - `moss` `#6F8F3D`: íconos y decoración, nunca texto (3:1 o más).
   - `fern` `#DCEBD3`: superficies verdes claras.
-  - **Bosque de noche** para el modo noche: `forest` `#14201A`, `forest-leaf` `#1F3027`, `forest-text` `#E6EFE3`, `forest-muted` `#A9BBA9` y `sun` `#E9C46A`. Reemplaza el marrón de arriba.
+  - **Bosque de noche** para el modo noche: `forest` `#14201A`, `forest-leaf` `#1F3027`, `forest-text` `#E6EFE3`, `forest-muted` `#A9BBA9` y `sun` `#E9C46A`. Reemplaza el marrón de antes. De noche los tokens se reemplazan bajo `:root[data-theme='night']` (`src/app/globals.css`): papel `#14201A`, tinta `#E6E0D4`, acento ámbar `#E6A95C` en lugar de `leaf`, verde claro `#8CC49A` como `leaf-deep` y `danger` `#F0A58E`. `src/lib/theme.ts` decide el tema y `tests/palette.test.ts` controla el contraste de noche.
   - **Íconos** (`src/components/icons.tsx`): un solo trazo de 1,8 con puntas redondeadas y un detalle de hoja. Son hoja, brote, micrófono, tilde y los tres de las pestañas.
 
 ## 6. Plan
