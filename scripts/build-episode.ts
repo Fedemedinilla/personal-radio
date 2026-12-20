@@ -11,6 +11,7 @@ import { EPISODE_TIMEZONE } from '@/lib/episode-date';
 import { runEpisode, type EpisodeOptions } from '@/lib/episode-pipeline';
 import { createLedgerStores } from '@/lib/ledger';
 import { fetchWeather } from '@/lib/weather';
+import { fetchArticle } from '@/lib/wikipedia';
 
 const CLAUDE_TIMEOUT_MS = 120_000;
 
@@ -55,6 +56,7 @@ async function main(): Promise<void> {
       gateway,
       audio: buildAudioDeps({ geminiKey: process.env.GEMINI_API_KEY, db, log }),
       weather: (date) => fetchWeather(date, fetch, log),
+      article: (topic) => fetchArticle(topic, fetch, log),
       now: () => new Date(),
       log,
     },
