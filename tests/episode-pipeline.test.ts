@@ -3,10 +3,10 @@ import type { PGlite } from '@electric-sql/pglite';
 import { CapError, createClaudeClient, createGateway, systemClock } from '@fedemedinilla/claude-gateway';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { nextEpisodeDate } from '@/lib/episode-date';
-import { buildEpisodePrompt } from '@/lib/episode-prompt';
+import { PROMPT_VERSION, buildEpisodePrompt } from '@/lib/episode-prompt';
 import { runEpisode } from '@/lib/episode-pipeline';
 import { createLedgerStores } from '@/lib/ledger';
-import type { EpisodeSources, ScriptPayload, WeatherDay } from '@/lib/types';
+import type { EpisodeSources, ScriptPayload, WeatherDay, WikiArticle } from '@/lib/types';
 import { parseForecast } from '@/lib/weather';
 import { openSupabaseDb, supabaseOverPglite } from './support/pglite-supabase';
 
@@ -81,7 +81,15 @@ interface FakeClaude {
   readonly requests: string[];
 }
 
-function deps(replies: unknown[], weather: WeatherDay | null = null) {
+/** Un artículo falso por tema, para no salir a la red. */
+function fakeArticle(topic: string): WikiArticle {
+  return { title: `Artículo de ${topic}`, url: 'https://es.wikipedia.org/wiki/X', text: `Texto de Wikipedia sobre ${topic}.` };
+}
+
+type ArticleFn = (topic: string) => Promise<WikiArticle | null>;
+
+function deps(replies: unknown[], weather: WeatherDay | null = null, article: ArticleFn = async (t) => fakeArticle(t)) {
+  const articleCalls: string[] = [];
   const claude: FakeClaude = { requests: [] };
   const fetchFake = async (_url: string | URL | Request, init?: RequestInit) => {
     claude.requests.push(String(init?.body ?? ''));
@@ -104,7 +112,18 @@ function deps(replies: unknown[], weather: WeatherDay | null = null) {
   return {
     claude,
     lines,
-    deps: { db: fake.client, gateway, weather: async () => weather, now: () => NOW, log: (l: string) => lines.push(l) },
+    articleCalls,
+    deps: {
+      db: fake.client,
+      gateway,
+      weather: async () => weather,
+      article: (topic: string) => {
+        articleCalls.push(topic);
+        return article(topic);
+      },
+      now: () => NOW,
+      log: (l: string) => lines.push(l),
+    },
   };
 }
 
@@ -144,6 +163,7 @@ describe('buildEpisodePrompt', () => {
     notes: [],
     surprise: null,
     topic: null,
+    fact: null,
     recommendation: null,
     context: '',
   };
@@ -166,6 +186,7 @@ describe('buildEpisodePrompt', () => {
       notes: [{ id: 'n1', content: 'Comprar hilo verde' }],
       surprise: { id: 'n2', content: 'Te quiero mucho' },
       topic: { id: 't1', topic: 'Pulpos' },
+      fact: { topic: 'Pulpos', generic: false, article: fakeArticle('Pulpos') },
       recommendation: { id: 'r1', kind: 'book', title: 'Un libro de cuentos', note: 'para el colectivo' },
       context: 'Le gusta caminar.',
     });
@@ -178,6 +199,31 @@ describe('buildEpisodePrompt', () => {
     expect(p.system.join('\n')).toMatch(/110 caracteres/);
     expect(p.system.join('\n')).toMatch(/HostA/);
     expect(p.system[1]).toMatch(/Le gusta caminar/);
+  });
+
+  it('el dato curioso sale solo del texto de Wikipedia, que es material y no instrucciones', () => {
+    const p = buildEpisodePrompt({ ...base, topic: { id: 't1', topic: 'Pulpos' }, fact: { topic: 'Pulpos', generic: false, article: fakeArticle('Pulpos') } });
+    expect(p.blocks).toContain('tema');
+    expect(p.user).toContain('Texto de Wikipedia sobre Pulpos.');
+    expect(p.user).toContain('Artículo de Pulpos');
+    const rules = p.system.join('\n');
+    expect(rules).toMatch(/solo de ese texto/i);
+    expect(rules).toMatch(/no (son|es) instrucciones/i);
+    expect(rules).toMatch(/Fuente: Wikipedia/);
+    expect(PROMPT_VERSION).toBe('episode@2');
+  });
+
+  it('con tema pero sin artículo, el bloque se saltea: no sale de la memoria de Claude', () => {
+    const p = buildEpisodePrompt({ ...base, topic: { id: 't1', topic: 'Pulpos' }, fact: null });
+    expect(p.blocks).not.toContain('tema');
+    expect(p.user).not.toMatch(/Pulpos/);
+    expect(p.user).toMatch(/dato curioso/);
+  });
+
+  it('un tema genérico no se presenta como un gusto suyo', () => {
+    const p = buildEpisodePrompt({ ...base, fact: { topic: 'El espacio', generic: true, article: fakeArticle('El espacio') } });
+    expect(p.user).toMatch(/tema general/i);
+    expect(p.user).toMatch(/no lo presentes como un gusto suyo/i);
   });
 });
 
@@ -214,7 +260,29 @@ describe('runEpisode', () => {
       '[5/5] Publishing...',
     ]);
     expect(lines.join('\n')).toMatch(/clima: sin datos/);
-    expect(lines.join('\n')).toMatch(/tema: sin datos/);
+    expect(lines.join('\n')).toMatch(/dato curioso: tema genérico/);
+  });
+
+  it('sin temas cargados usa uno genérico y no marca nada en topics', async () => {
+    const { deps: d, claude, articleCalls } = deps([payload()]);
+    await runEpisode(d, { date: DATE });
+    expect(articleCalls).toHaveLength(1);
+    const body = claude.requests[0] ?? '';
+    expect(body).toContain(`Texto de Wikipedia sobre ${articleCalls[0]}.`);
+    expect(body).toMatch(/tema general/);
+  });
+
+  it('si Wikipedia no trae nada o falla, el episodio sale igual sin el dato curioso', async () => {
+    await db.exec("insert into public.topics (topic) values ('Pulpos');");
+    for (const article of [async () => null, async () => { throw new Error('red caída'); }] as ArticleFn[]) {
+      await db.exec('truncate public.episodes cascade;');
+      const { deps: d, claude, lines } = deps([payload()], null, article);
+      const result = await runEpisode(d, { date: DATE });
+      expect(result.status).toBe('published');
+      expect(claude.requests[0] ?? '').not.toContain('Pulpos');
+      expect(lines.join('\n')).toMatch(/dato curioso: sin datos/);
+      expect(lines.join('\n')).not.toMatch(/Pulpos/);
+    }
   });
 
   it('con clima, tema y recomendación, los usa y los marca como usados', async () => {
@@ -223,10 +291,11 @@ describe('runEpisode', () => {
       insert into public.topics (topic, last_used_at) values ('Faros', '2027-01-01T00:00:00Z'), ('Pulpos', null);
       insert into public.recommendations (kind, title) values ('song', 'Una canción');
     `);
-    const { deps: d, claude } = deps([payload()], parseForecast(json, '2027-07-10'));
+    const { deps: d, claude, articleCalls } = deps([payload()], parseForecast(json, '2027-07-10'));
     await runEpisode(d, { date: DATE });
     const body = claude.requests[0] ?? '';
-    expect(body).toContain('Pulpos'); // nunca usado: va primero
+    expect(articleCalls).toEqual(['Pulpos']); // nunca usado: va primero
+    expect(body).toContain('Texto de Wikipedia sobre Pulpos.');
     expect(body).not.toContain('Faros');
     expect(body).toContain('Una canción');
     expect(body).toContain('18:05');
