@@ -57,7 +57,15 @@ Cada paso salió en su propio PR, con su test en rojo primero, y el mapa del roa
 13. **Topes del guion** (#13): la frase va hasta 110 caracteres contados como graphemes, como pide el SPEC. El título, las líneas, el resumen y el largo del diálogo tienen topes propios, en constantes de `src/lib/script.ts`. Las 650 a 800 palabras avisan, pero no rechazan.
 14. **Playwright fijo en 1.63.0** (#14), la versión de los navegadores del contenedor. Un `overrides` en `package.json` alinea el `playwright-core` de `@axe-core/playwright`.
 15. **Tema de noche en toda la app** (direcciones 1 y 4 del informe de estética, elegidas por Federico el 19/12): de 21 a 5 en Buenos Aires, Notas, Radio y Pausa pasan al bosque `#14201a` con ámbar `#e6a95c` de acento. De día no cambia. El bosque sigue siendo naturaleza (D11) y el ámbar es la luz de la noche, sin blancos ni azules de fondo. Un script en línea pone `data-theme` antes de pintar (`src/lib/theme.ts`) y `ThemeSync` lo revisa cada minuto. `/fede` queda de día.
-16. **Fuentes reales del episodio** (Federico, 20/12): se mantienen el magazine y los 5 minutos. Se suman noticias livianas y el dato curioso se busca solo. Probado el 20/12 desde la sesión: Wikipedia en español (búsqueda, 200), el feed «un día como hoy» (200, 67 hechos el 21/12) y el RSS de Google News (200, 100 titulares). Ninguna pide clave. Los términos de uso de Google News para este uso [SIN VERIFICAR]. Wikipedia devolvió un 429 a un pedido seguido: hace falta User-Agent propio y pocos pedidos.
+16. **Fuentes reales del episodio** (Federico, 20/12): se mantienen el magazine y los 5 minutos. Se suman noticias livianas y el dato curioso se busca solo. Probado el 20/12 desde la sesión: Wikipedia en español (búsqueda, 200), el feed «un día como hoy» (200, 67 hechos el 21/12) y el RSS de Google News (200, 100 titulares). Ninguna pide clave. Después, el 20/12, revisé los términos de Google News y no lo permiten (ver la decisión 17). Wikipedia devolvió un 429 a un pedido seguido: hace falta User-Agent propio y pocos pedidos.
+17. **Sin noticias por ahora** (Federico, 20/12): radio-7 no lleva código. Lo que se revisó el 20/12:
+    - El feed de Google News lo prohíbe. Su `<copyright>` dice «solely for the purpose of rendering Google News results within a personal feed reader for personal, non-commercial use. Any other use of the feed is expressly prohibited.» Los términos de Google (policies.google.com/terms) dicen sobre un artículo que aparece en Google News: «You may not use this content without that person or organization's permission».
+    - El feed destacado de Wikipedia en español no trae noticias: solo `mostread`, `image` y `onthisday`.
+    - `Portal:Actualidad` no se edita desde el 30/03/2022.
+    - Wikinoticias tiene licencia CC BY 4.0, pero Wikimedia anunció el cierre de todas sus ediciones.
+    - En los primeros 40.000 caracteres del RSS de Infobae no hay términos de reuso; el resto no se leyó [SIN VERIFICAR].
+    - Lo más leído de Wikipedia (`mostread`) responde, pero son tendencias y no noticias, mezcladas con política y crímenes.
+    - Se retoma si aparece una fuente de noticias que permita este uso.
 
 ## Etapa 2: decisiones y avance (18 y 19/12)
 
@@ -193,8 +201,8 @@ Lo hace Federico:
 Lo hace la próxima sesión, con el plan aprobado por Federico (un PR por paso, tests en rojo primero):
 
 8. **radio-5, dato curioso desde Wikipedia.** Mergeado (#29, 2efba12): `src/lib/wikipedia.ts`, con el tema de `topics` o uno de `GENERIC_TOPICS`. Sin artículo, el bloque se saltea. `PROMPT_VERSION` es `episode@2`.
-9. **radio-6, efemérides desde Wikipedia.** En PR (`claude/radio-6-efemerides`): `src/lib/onthisday.ts`, con un filtro de hechos pesados que mira también las páginas enteras. Hasta cinco hechos y `PROMPT_VERSION` `episode@3`.
-10. **radio-7, noticias livianas por RSS.**
+9. **radio-6, efemérides desde Wikipedia.** Mergeado (#30, 3592484): `src/lib/onthisday.ts`, con un filtro de hechos pesados que mira también las páginas enteras. Hasta cinco hechos y `PROMPT_VERSION` `episode@3`.
+10. **radio-7, noticias livianas: descartado por ahora** (decisión 17). No lleva código.
 
 Lo hace una sesión, solo si Federico lo pide:
 
