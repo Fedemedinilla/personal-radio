@@ -192,7 +192,7 @@ Lo hace Federico:
 
 Lo hace la próxima sesión, con el plan aprobado por Federico (un PR por paso, tests en rojo primero):
 
-8. **radio-5, dato curioso desde Wikipedia.**
+8. **radio-5, dato curioso desde Wikipedia.** En PR (`claude/radio-5-dato-wikipedia`): `src/lib/wikipedia.ts`, con el tema de `topics` o uno de `GENERIC_TOPICS`. Sin artículo, el bloque se saltea. `PROMPT_VERSION` es `episode@2`.
 9. **radio-6, efemérides desde Wikipedia.**
 10. **radio-7, noticias livianas por RSS.**
 
