@@ -34,10 +34,11 @@ Son unos 5 minutos, entre 650 y 800 palabras, en castellano rioplatense.
 | # | Bloque | Fuente |
 |---|---|---|
 | 1 | El clima y qué ponerse, con sensación térmica y UV | Open-Meteo, CABA (-34.6037, -58.3816): `apparent_temperature`, `temperature_2m_max/min`, `uv_index_max`, `sunset` |
+| 1b | Noticias livianas: dos o tres titulares, sin política ni policiales (radio-7) | RSS de Google News en español de Argentina, por búsqueda de temas permitidos |
 | 2 | Sus notas pendientes (solo `author = 'ella'`) | Tablero |
-| 3 | Un dato curioso de un tema que le guste | Tabla `topics`, la carga Federico en `/fede` |
+| 3 | Un dato curioso de un tema que le guste | El tema sale de `topics` (la carga Federico en `/fede`) o, si no hay, de una lista genérica en el código. El dato sale del artículo de Wikipedia en español sobre ese tema (radio-5) |
 | 4 | Una recomendación (canción, libro, peli, lugar) | Tabla `recommendations`, la carga Federico |
-| 5 | Qué pasó un día como hoy, o un dato del día | Claude, con fecha |
+| 5 | Qué pasó un día como hoy, o un dato del día | Feed «un día como hoy» de Wikipedia en español, sin hechos pesados (radio-6) |
 | 5b | Un momento lindo para saborear: una invitación corta a fijarse en algo agradable del día, o un rato de asombro (mirar el cielo al atardecer, una canción) | Claude, con el clima y la hora del atardecer |
 | 6 | El guiño sorpresa al cierre | Notas `author = 'fede'` pendientes |
 
@@ -46,6 +47,7 @@ Son unos 5 minutos, entre 650 y 800 palabras, en castellano rioplatense.
 - Nada del trabajo. Si una nota parece de trabajo, el guion la menciona en una línea, como máximo.
 - Con calor fuerte o UV alto, el bloque 1 dice qué hacer (agua, sombra, horario) sin alarmar.
 - El bloque 5b no es gratitud obligatoria ni autoayuda. Si el día viene mal, se saltea.
+- Los bloques 1b, 3 y 5 usan solo el texto de su fuente: Claude no agrega datos de memoria. Si la fuente falla, el bloque se saltea.
 - La sesión no inventa los gustos de la destinataria. Los bloques 3 y 4 necesitan las listas de Federico: pedíselas antes del día 2.
 
 ### Contrato del guion
@@ -137,6 +139,10 @@ Por etapas. Cada etapa cierra con `npm run build` y `npx tsc --noEmit` en verde,
    - La subida a Storage, la pestaña Radio y el reproductor con Media Session.
    - `/fede` con las listas y el botón manual.
    - Espera las listas de temas y recomendaciones de Federico (§3).
+   - **Fuentes reales del episodio** (decidido por Federico el 20/12; el formato de magazine y los 5 minutos no cambian):
+     - radio-5: el dato curioso sale de Wikipedia en español, con el tema de `topics` o de una lista genérica.
+     - radio-6: las efemérides salen del feed «un día como hoy» de Wikipedia, sin hechos pesados.
+     - radio-7: dos o tres noticias livianas del RSS de Google News, sin política ni policiales.
 3. **Bienestar liviano:**
    - La barra de tres pestañas y la bienvenida para instalar la app.
    - El modo noche del tablero.
