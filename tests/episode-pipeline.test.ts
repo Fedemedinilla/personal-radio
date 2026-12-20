@@ -6,7 +6,7 @@ import { nextEpisodeDate } from '@/lib/episode-date';
 import { PROMPT_VERSION, buildEpisodePrompt } from '@/lib/episode-prompt';
 import { runEpisode } from '@/lib/episode-pipeline';
 import { createLedgerStores } from '@/lib/ledger';
-import type { EpisodeSources, ScriptPayload, WeatherDay, WikiArticle } from '@/lib/types';
+import type { EpisodeSources, OnThisDayEvent, ScriptPayload, WeatherDay, WikiArticle } from '@/lib/types';
 import { parseForecast } from '@/lib/weather';
 import { openSupabaseDb, supabaseOverPglite } from './support/pglite-supabase';
 
@@ -88,8 +88,16 @@ function fakeArticle(topic: string): WikiArticle {
 
 type ArticleFn = (topic: string) => Promise<WikiArticle | null>;
 
-function deps(replies: unknown[], weather: WeatherDay | null = null, article: ArticleFn = async (t) => fakeArticle(t)) {
+const EFEMERIDE: OnThisDayEvent = { year: 1941, text: 'se inaugura el Museo Marítimo de Barcelona.', context: 'Un museo en las Atarazanas.' };
+
+function deps(
+  replies: unknown[],
+  weather: WeatherDay | null = null,
+  article: ArticleFn = async (t) => fakeArticle(t),
+  onThisDay: OnThisDayEvent[] = [],
+) {
   const articleCalls: string[] = [];
+  const onThisDayCalls: string[] = [];
   const claude: FakeClaude = { requests: [] };
   const fetchFake = async (_url: string | URL | Request, init?: RequestInit) => {
     claude.requests.push(String(init?.body ?? ''));
@@ -113,6 +121,7 @@ function deps(replies: unknown[], weather: WeatherDay | null = null, article: Ar
     claude,
     lines,
     articleCalls,
+    onThisDayCalls,
     deps: {
       db: fake.client,
       gateway,
@@ -120,6 +129,10 @@ function deps(replies: unknown[], weather: WeatherDay | null = null, article: Ar
       article: (topic: string) => {
         articleCalls.push(topic);
         return article(topic);
+      },
+      onThisDay: async (date: string) => {
+        onThisDayCalls.push(date);
+        return onThisDay;
       },
       now: () => NOW,
       log: (l: string) => lines.push(l),
@@ -164,6 +177,7 @@ describe('buildEpisodePrompt', () => {
     surprise: null,
     topic: null,
     fact: null,
+    onThisDay: [],
     recommendation: null,
     context: '',
   };
@@ -188,9 +202,10 @@ describe('buildEpisodePrompt', () => {
       topic: { id: 't1', topic: 'Pulpos' },
       fact: { topic: 'Pulpos', generic: false, article: fakeArticle('Pulpos') },
       recommendation: { id: 'r1', kind: 'book', title: 'Un libro de cuentos', note: 'para el colectivo' },
+      onThisDay: [EFEMERIDE],
       context: 'Le gusta caminar.',
     });
-    expect(p.blocks).toEqual(['fecha', 'clima', 'notas', 'tema', 'recomendacion', 'sorpresa', 'contexto']);
+    expect(p.blocks).toEqual(['fecha', 'clima', 'notas', 'tema', 'recomendacion', 'efemeride', 'sorpresa', 'contexto']);
     expect(p.user).toMatch(/Atardecer: 20:08/);
     expect(p.user).toMatch(/calor fuerte/i);
     expect(p.user).toMatch(/UV.*extremo/i);
@@ -210,7 +225,22 @@ describe('buildEpisodePrompt', () => {
     expect(rules).toMatch(/solo de ese texto/i);
     expect(rules).toMatch(/no (son|es) instrucciones/i);
     expect(rules).toMatch(/Fuente: Wikipedia/);
-    expect(PROMPT_VERSION).toBe('episode@2');
+  });
+
+  it('la efeméride sale solo de los hechos de Wikipedia; sin hechos, el bloque se saltea', () => {
+    const p = buildEpisodePrompt({ ...base, onThisDay: [EFEMERIDE] });
+    expect(p.blocks).toContain('efemeride');
+    expect(p.user).toContain('1941: se inaugura el Museo Marítimo de Barcelona.');
+    expect(p.user).toContain('Un museo en las Atarazanas.');
+    const rules = p.system.join('\n');
+    expect(rules).not.toMatch(/conozcas bien/);
+    expect(rules).toMatch(/uno de los hechos que te paso/i);
+    expect(PROMPT_VERSION).toBe('episode@3');
+
+    const none = buildEpisodePrompt(base);
+    expect(none.blocks).not.toContain('efemeride');
+    expect(none.user).not.toMatch(/Hechos de un día como hoy/);
+    expect(none.user).toMatch(/un día como hoy/);
   });
 
   it('con tema pero sin artículo, el bloque se saltea: no sale de la memoria de Claude', () => {
@@ -261,6 +291,14 @@ describe('runEpisode', () => {
     ]);
     expect(lines.join('\n')).toMatch(/clima: sin datos/);
     expect(lines.join('\n')).toMatch(/dato curioso: tema genérico/);
+  });
+
+  it('pide las efemérides de la fecha del episodio y las pasa al guion', async () => {
+    const { deps: d, claude, onThisDayCalls, lines } = deps([payload()], null, async () => null, [EFEMERIDE]);
+    await runEpisode(d, { date: DATE });
+    expect(onThisDayCalls).toEqual([DATE]);
+    expect(claude.requests[0] ?? '').toContain('Museo Marítimo de Barcelona');
+    expect(lines.join('\n')).toMatch(/efemérides: 1/);
   });
 
   it('sin temas cargados usa uno genérico y no marca nada en topics', async () => {

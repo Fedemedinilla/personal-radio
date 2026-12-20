@@ -5,7 +5,7 @@ import { isEpisodeDate, nextEpisodeDate } from './episode-date';
 import { buildEpisodePrompt, PROMPT_VERSION, retryMessage } from './episode-prompt';
 import { fetchSources } from './episode-sources';
 import { dialogueWords, EPISODE_WORDS, lengthVerdict, scriptPayloadSchema } from './script';
-import type { EpisodeSources, ScriptPayload, WeatherDay, WikiArticle } from './types';
+import type { EpisodeSources, OnThisDayEvent, ScriptPayload, WeatherDay, WikiArticle } from './types';
 
 // El pipeline del episodio (SPEC §3 y D2). Corre la noche anterior en GitHub Actions.
 // - Nada personal va al log: el repo es público y los logs de Actions también. Solo cantidades.
@@ -30,6 +30,8 @@ export interface EpisodeDeps {
   weather: (date: string) => Promise<WeatherDay | null>;
   /** El artículo de Wikipedia para el dato curioso (src/lib/wikipedia.ts). */
   article: (topic: string) => Promise<WikiArticle | null>;
+  /** Los hechos de un día como hoy (src/lib/onthisday.ts). */
+  onThisDay: (date: string) => Promise<OnThisDayEvent[]>;
   now: () => Date;
   log: (line: string) => void;
 }

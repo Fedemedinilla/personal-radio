@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { EpisodeSources, Note, Recommendation, Topic, TopicFact, WeatherDay, WikiArticle } from './types';
+import type { EpisodeSources, Note, OnThisDayEvent, Recommendation, Topic, TopicFact, WeatherDay, WikiArticle } from './types';
 import { genericTopicFor } from './wikipedia';
 
 // Las fuentes del episodio (SPEC §3). Ninguna corta el episodio: si una falla, deja su log y el
@@ -67,6 +67,8 @@ export interface SourceDeps {
   weather: (date: string) => Promise<WeatherDay | null>;
   /** Busca el artículo de Wikipedia del tema (fetchArticle). */
   article: (topic: string) => Promise<WikiArticle | null>;
+  /** Los hechos de un día como hoy para la fecha (fetchOnThisDay). */
+  onThisDay: (date: string) => Promise<OnThisDayEvent[]>;
   log: (line: string) => void;
 }
 
@@ -82,13 +84,14 @@ async function soft<T>(name: string, empty: T, run: () => Promise<T>, log: (line
 
 export async function fetchSources(deps: SourceDeps, date: string): Promise<EpisodeSources> {
   const { db, log } = deps;
-  const [weather, notes, surpriseNote, topic, recommendation, ctx] = await Promise.all([
+  const [weather, notes, surpriseNote, topic, recommendation, ctx, onThisDay] = await Promise.all([
     soft('clima', null, () => deps.weather(date), log),
     soft('notas', [], () => boardNotes(db), log),
     soft('sorpresa', null, () => surprise(db), log),
     soft('tema', null, () => nextTopic(db), log),
     soft('recomendación', null, () => nextRecommendation(db), log),
     soft('contexto', '', () => context(db), log),
+    soft('efemérides', [] as OnThisDayEvent[], () => deps.onThisDay(date), log),
   ]);
   // El dato curioso: el tema de la lista o, si no hay, uno genérico. Va después de leer topics.
   const name = topic?.topic ?? genericTopicFor(date);
@@ -101,6 +104,7 @@ export async function fetchSources(deps: SourceDeps, date: string): Promise<Epis
   log(`  sorpresa: ${has(surpriseNote !== null, 'una')}`);
   // Sin el tema ni el artículo en el log: son gustos de ella y el log de Actions es público.
   log(`  dato curioso: ${has(fact !== null, fact?.generic ? 'tema genérico' : 'tema de la lista')}`);
+  log(`  efemérides: ${has(onThisDay.length > 0, `${onThisDay.length}`)}`);
   log(`  recomendación: ${has(recommendation !== null, 'lista')}`);
-  return { date, weather, notes, surprise: surpriseNote, topic, fact, recommendation, context: ctx.trim() };
+  return { date, weather, notes, surprise: surpriseNote, topic, fact, onThisDay, recommendation, context: ctx.trim() };
 }
