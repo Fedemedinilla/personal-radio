@@ -10,6 +10,7 @@ import { buildAudioDeps } from '@/lib/episode-audio';
 import { EPISODE_TIMEZONE } from '@/lib/episode-date';
 import { runEpisode, type EpisodeOptions } from '@/lib/episode-pipeline';
 import { createLedgerStores } from '@/lib/ledger';
+import { fetchOnThisDay } from '@/lib/onthisday';
 import { fetchWeather } from '@/lib/weather';
 import { fetchArticle } from '@/lib/wikipedia';
 
@@ -57,6 +58,7 @@ async function main(): Promise<void> {
       audio: buildAudioDeps({ geminiKey: process.env.GEMINI_API_KEY, db, log }),
       weather: (date) => fetchWeather(date, fetch, log),
       article: (topic) => fetchArticle(topic, fetch, log),
+      onThisDay: (date) => fetchOnThisDay(date, fetch, log),
       now: () => new Date(),
       log,
     },

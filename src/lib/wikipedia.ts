@@ -108,14 +108,15 @@ export function parseExtract(json: unknown): WikiArticle | null {
   return { title: page.title, url: articleUrl(page.title), text };
 }
 
-type FetchLike = (
+export type WikipediaFetch = (
   url: string,
   init?: { headers?: Record<string, string>; signal?: AbortSignal },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
-class WikipediaError extends Error {}
+export class WikipediaError extends Error {}
 
-async function getJson(url: string, fetchImpl: FetchLike): Promise<unknown> {
+/** GET con el User-Agent y el tiempo límite. Tira WikipediaError si la respuesta no es 2xx. */
+export async function wikipediaGet(url: string, fetchImpl: WikipediaFetch): Promise<unknown> {
   const res = await fetchImpl(url, {
     headers: { 'User-Agent': WIKIPEDIA_USER_AGENT },
     signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -130,13 +131,13 @@ async function getJson(url: string, fetchImpl: FetchLike): Promise<unknown> {
  */
 export async function fetchArticle(
   topic: string,
-  fetchImpl: FetchLike = fetch,
+  fetchImpl: WikipediaFetch = fetch,
   log: (msg: string) => void = console.warn,
 ): Promise<WikiArticle | null> {
   try {
-    const titles = parseSearch(await getJson(searchUrl(topic), fetchImpl)).slice(0, ARTICLE_TRIES);
+    const titles = parseSearch(await wikipediaGet(searchUrl(topic), fetchImpl)).slice(0, ARTICLE_TRIES);
     for (const title of titles) {
-      const article = parseExtract(await getJson(extractUrl(title), fetchImpl));
+      const article = parseExtract(await wikipediaGet(extractUrl(title), fetchImpl));
       if (article) return article;
     }
     log('[wikipedia] No hay un artículo útil para el tema; el episodio sale sin el dato curioso');

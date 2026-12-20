@@ -62,6 +62,27 @@ describe('parseOnThisDay y pickEvents', () => {
     expect(pickEvents(parseOnThisDay(FEED))).toEqual(picked);
   });
 
+  it('mira las páginas enteras: un texto neutro con una página pesada queda afuera', () => {
+    // El 21/12 el feed trae «Vuelo 103 de Pan Am» solo, y lo pesado está en la página, después
+    // de los primeros 300 caracteres y en la descripción.
+    const feed = {
+      events: [
+        {
+          text: 'Vuelo 103 de Pan Am.',
+          year: 1988,
+          pages: [
+            {
+              description: 'vuelo entre Londres y Nueva York derribado en el Reino Unido por una bomba',
+              extract: `${'El Vuelo 103 de Pan Am era un vuelo regular internacional entre Fráncfort y Detroit. '.repeat(4)}Fue víctima de un atentado terrorista.`,
+            },
+          ],
+        },
+        { text: 'se inaugura el Museo Marítimo de Barcelona.', year: 1941, pages: [{ extract: 'Un museo en las Atarazanas.' }] },
+      ],
+    };
+    expect(pickEvents(parseOnThisDay(feed)).map((e) => e.year)).toEqual([1941]);
+  });
+
   it('si todos son pesados, no queda ninguno', () => {
     expect(pickEvents([{ year: 1943, text: 'un ataque aéreo', context: null }])).toEqual([]);
   });

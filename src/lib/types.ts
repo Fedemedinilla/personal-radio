@@ -143,6 +143,14 @@ export interface WikiArticle {
   text: string;
 }
 
+/** Bloque 5: un hecho del feed «un día como hoy» de Wikipedia (src/lib/onthisday.ts). */
+export interface OnThisDayEvent {
+  year: number;
+  text: string;
+  /** El comienzo del resumen de la primera página del hecho, si hay. */
+  context: string | null;
+}
+
 /** Bloque 3: el tema y el artículo de donde sale el dato curioso. */
 export interface TopicFact {
   topic: string;
@@ -163,6 +171,8 @@ export interface EpisodeSources {
   topic: Pick<Topic, 'id' | 'topic'> | null;
   /** El dato curioso con su artículo; null si Wikipedia no trajo nada. */
   fact: TopicFact | null;
+  /** Bloque 5: hasta cinco hechos livianos; vacío si Wikipedia no trajo nada. */
+  onThisDay: OnThisDayEvent[];
   recommendation: Pick<Recommendation, 'id' | 'kind' | 'title' | 'note'> | null;
   /** settings.context_md, el contexto personal que carga Federico. */
   context: string;
