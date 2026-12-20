@@ -136,6 +136,21 @@ export interface WeatherDay {
 }
 
 /** Lo que el pipeline junta para un episodio (SPEC §3). Cada fuente puede faltar: el bloque se saltea. */
+/** Un artículo de Wikipedia en español, recortado (src/lib/wikipedia.ts). */
+export interface WikiArticle {
+  title: string;
+  url: string;
+  text: string;
+}
+
+/** Bloque 3: el tema y el artículo de donde sale el dato curioso. */
+export interface TopicFact {
+  topic: string;
+  /** true si el tema es de la lista genérica del código y no de `topics`. */
+  generic: boolean;
+  article: WikiArticle;
+}
+
 export interface EpisodeSources {
   /** YYYY-MM-DD, el día en que sale el episodio. */
   date: string;
@@ -144,7 +159,10 @@ export interface EpisodeSources {
   notes: Pick<Note, 'id' | 'content'>[];
   /** Bloque 6: la nota sorpresa de fede pendiente más vieja. */
   surprise: Pick<Note, 'id' | 'content'> | null;
+  /** El próximo tema de `topics`, si hay: se marca como usado al publicar. */
   topic: Pick<Topic, 'id' | 'topic'> | null;
+  /** El dato curioso con su artículo; null si Wikipedia no trajo nada. */
+  fact: TopicFact | null;
   recommendation: Pick<Recommendation, 'id' | 'kind' | 'title' | 'note'> | null;
   /** settings.context_md, el contexto personal que carga Federico. */
   context: string;

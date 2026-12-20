@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { EpisodeSources, Note, Recommendation, Topic, WeatherDay } from './types';
+import type { EpisodeSources, Note, Recommendation, Topic, TopicFact, WeatherDay, WikiArticle } from './types';
+import { genericTopicFor } from './wikipedia';
 
 // Las fuentes del episodio (SPEC §3). Ninguna corta el episodio: si una falla, deja su log y el
 // bloque se saltea. Las notas del bloque 2 quedan atadas a author = 'ella' y recipient = 'board'
@@ -64,6 +65,8 @@ async function context(db: SupabaseClient): Promise<string> {
 export interface SourceDeps {
   db: SupabaseClient;
   weather: (date: string) => Promise<WeatherDay | null>;
+  /** Busca el artículo de Wikipedia del tema (fetchArticle). */
+  article: (topic: string) => Promise<WikiArticle | null>;
   log: (line: string) => void;
 }
 
@@ -87,11 +90,17 @@ export async function fetchSources(deps: SourceDeps, date: string): Promise<Epis
     soft('recomendación', null, () => nextRecommendation(db), log),
     soft('contexto', '', () => context(db), log),
   ]);
+  // El dato curioso: el tema de la lista o, si no hay, uno genérico. Va después de leer topics.
+  const name = topic?.topic ?? genericTopicFor(date);
+  const article = await soft('dato curioso', null, () => deps.article(name), log);
+  const fact: TopicFact | null = article ? { topic: name, generic: topic === null, article } : null;
+
   const has = (ok: boolean, detail: string) => (ok ? detail : 'sin datos, se saltea');
   log(`  clima: ${has(weather !== null, 'listo')}`);
   log(`  notas: ${has(notes.length > 0, `${notes.length}`)}`);
   log(`  sorpresa: ${has(surpriseNote !== null, 'una')}`);
-  log(`  tema: ${has(topic !== null, 'listo')}`);
+  // Sin el tema ni el artículo en el log: son gustos de ella y el log de Actions es público.
+  log(`  dato curioso: ${has(fact !== null, fact?.generic ? 'tema genérico' : 'tema de la lista')}`);
   log(`  recomendación: ${has(recommendation !== null, 'lista')}`);
-  return { date, weather, notes, surprise: surpriseNote, topic, recommendation, context: ctx.trim() };
+  return { date, weather, notes, surprise: surpriseNote, topic, fact, recommendation, context: ctx.trim() };
 }

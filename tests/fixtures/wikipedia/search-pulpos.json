@@ -1,0 +1,31 @@
+{
+ "batchcomplete": true,
+ "continue": {
+  "sroffset": 3,
+  "continue": "-||"
+ },
+ "query": {
+  "searchinfo": {
+   "totalhits": 7279,
+   "suggestion": "puntos",
+   "suggestionsnippet": "<em>puntos</em>"
+  },
+  "search": [
+   {
+    "ns": 0,
+    "title": "Octopoda",
+    "pageid": 26744
+   },
+   {
+    "ns": 0,
+    "title": "Los Pulpos",
+    "pageid": 5541487
+   },
+   {
+    "ns": 0,
+    "title": "Pulpo Paul",
+    "pageid": 4287475
+   }
+  ]
+ }
+}
