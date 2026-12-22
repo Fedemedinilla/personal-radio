@@ -208,7 +208,7 @@ Lo hace la próxima sesión, con el plan aprobado por Federico (un PR por paso, 
 8. **radio-5, dato curioso desde Wikipedia.** Mergeado (#29, 2efba12): `src/lib/wikipedia.ts`, con el tema de `topics` o uno de `GENERIC_TOPICS`. Sin artículo, el bloque se saltea. `PROMPT_VERSION` es `episode@2`.
 9. **radio-6, efemérides desde Wikipedia.** Mergeado (#30, 3592484): `src/lib/onthisday.ts`, con un filtro de hechos pesados que mira también las páginas enteras. Hasta cinco hechos y `PROMPT_VERSION` `episode@3`.
 10. **radio-7, noticias livianas: descartado por ahora** (decisión 17). No lleva código.
-11. **radio-8, Tus canciones** (decisión 18): en PR. Cuando esté la migración 6 en la base, Federico baja cada canción de Suno en MP3 y la sube desde `/fede`. Listo cuando una canción subida suena en Radio desde el iPhone.
+11. **radio-8, Tus canciones** (decisión 18): mergeado (#32, b498ade), con la CI de la rama base en verde (app, db y e2e). Sigue en «pr» en el mapa hasta que haya deploy. Cuando esté la migración 6 en la base, Federico baja cada canción de Suno en MP3 y la sube desde `/fede`. Listo cuando una canción subida suena en Radio desde el iPhone.
 
 Lo hace una sesión, solo si Federico lo pide:
 
@@ -231,6 +231,6 @@ Lo hace una sesión, solo si Federico lo pide:
 
 - Archivo: `roadmap-2026/mapas/personal-radio/mapa-roadmap.html`.
 - Artefacto: https://claude.ai/artifact/TA9Sa2ZnUR8TjG2nYveKZT
-- Pasos que pasaron a verde: diseno-1 a diseno-5, bienestar-1 a bienestar-4, y radio-2 a radio-4.
-- Estado en main (`e7c5284`): 18 hechos, 1 en espera (radio-1, las listas) y 5 pendientes (diseno-6 y después-1 a después-4).
-- PRs del mapa: Fedemedinilla/roadmap-2026#66 a #73, más #81, #85, #86 y #88 a #92, todos mergeados (#82 a #84 y #87 son de otro repo).
+- Pasos que pasaron a verde: diseno-1 a diseno-5 y diseno-7, bienestar-1 a bienestar-4, y radio-2 a radio-6.
+- Estado en la rama base de roadmap-2026 (`cfc62b1`): 21 hechos, 1 en PR (radio-8, que espera el deploy), 2 en espera (radio-1, las listas; radio-7, sin noticias) y 5 pendientes (diseno-6 y después-1 a después-4).
+- PRs del mapa: Fedemedinilla/roadmap-2026#66 a #73, más #81, #85, #86 y #88 a #92, todos mergeados (#82 a #84 y #87 son de otro repo). Después, #99 (radio-6 y radio-7) y #107 (radio-8), también mergeados.
