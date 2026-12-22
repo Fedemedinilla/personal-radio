@@ -1,6 +1,8 @@
 # Traspaso · personal-radio · etapa 2 en código, falta lo real
 
-19/12/2026 · La etapa 2 está mergeada hasta radio-4 (#17 a #25). Todo lo del código está; lo que falta es de Federico: Vercel, las claves, las migraciones, la primera corrida real y la prueba en un iPhone (diseno-6). Web Push (paso 6) no arranca hasta que Federico lo pida.
+22/12/2026 · Mergeado hasta #33: la etapa 2 con las fuentes reales (radio-5 y radio-6), el tema de noche (diseno-7) y «Tus canciones» (radio-8). Todo lo del código está. Lo que falta es de Federico: Vercel, las claves, las seis migraciones, la primera corrida real, subir las canciones y la prueba en un iPhone (diseno-6). Web Push no arranca hasta que Federico lo pida.
+
+Del 19 al 22/12 entraron #27 a #33 (tabla «Del 19 al 22/12», más abajo).
 
 Antes, el 17/12, quedó completa la etapa 3 con el buzón «Para Fede» (#9), y entraron #10 a #15 con lo que la etapa 2 iba a usar.
 
@@ -70,6 +72,28 @@ Cada paso salió en su propio PR, con su test en rojo primero, y el mapa del roa
     - Tabla `songs` con RLS forzado sin políticas y bucket privado `songs-audio`, solo `audio/mpeg` y hasta 20 MB (`supabase/migrations/20261222000000_songs.sql`).
     - La subida no pasa por Vercel, que corta los pedidos en 4,5 MB. El servidor crea la canción pendiente y firma una dirección de subida (`src/lib/songs.ts`, `createSongUpload`). El navegador sube el MP3 y después se confirma; la ruta revisa que el archivo esté (`markSongReady`). Ella ve solo las listas (`listReadySongs`, `GET /api/songs`).
     - Los títulos no se escriben en ningún log.
+
+## Del 19 al 22/12: fuentes reales, tema de noche y canciones
+
+CI de la rama base sobre `20b22c1`: `app`, `db` y `e2e` success.
+
+| PR | Paso | Merge |
+|---|---|---|
+| Fedemedinilla/personal-radio#27 | Tema de noche en toda la app, bosque con ámbar (diseno-7, decisión 15) | `db3580b` |
+| Fedemedinilla/personal-radio#28 | Plan de las fuentes reales del episodio (decisión 16) | `964ea82` |
+| Fedemedinilla/personal-radio#29 | Dato curioso desde Wikipedia (radio-5) | `2efba12` |
+| Fedemedinilla/personal-radio#30 | Efemérides desde Wikipedia, sin hechos pesados (radio-6) | `3592484` |
+| Fedemedinilla/personal-radio#31 | Sin noticias por ahora (radio-7, decisión 17) | `f15a54c` |
+| Fedemedinilla/personal-radio#32 | «Tus canciones», la playlist de Suno en Radio (radio-8, decisión 18) | `b498ade` |
+| Fedemedinilla/personal-radio#33 | Traspaso con radio-8 mergeado | `20b22c1` |
+
+Archivos de radio-8:
+- base: `supabase/migrations/20261222000000_songs.sql` y `supabase/tests/database/songs.test.sql`;
+- lógica: `src/lib/songs.ts` y `src/lib/playlist.ts`, más los tipos en `src/lib/types.ts` y los esquemas en `src/lib/validation.ts`;
+- rutas: `src/app/api/fede/songs/` (con `[id]`, `[id]/ready` y `order`) y `src/app/api/songs/route.ts`;
+- pantallas: `src/components/RadioSongs.tsx`, `src/components/FedeSongs.tsx`, `src/components/RadioScreen.tsx`, `src/components/RadioPlayer.tsx` y `src/app/fede/page.tsx`;
+- tests: `tests/songs.test.ts`, `tests/playlist.test.ts`, `e2e/songs.spec.ts`, y `delete` en `tests/support/pglite-supabase.ts`;
+- docs: `SPEC.md` (§2, §4, §5.1 y §6) y este traspaso.
 
 ## Etapa 2: decisiones y avance (18 y 19/12)
 
@@ -158,6 +182,17 @@ Para usar el botón, Federico carga (nunca por el chat):
   - tests: `tests/fede-lists.test.ts`, `tests/weather.test.ts` y `tests/script.test.ts`.
 
 ## Verificación
+
+Medido en radio-8 (rama de #32, punta `882ff11`, que entró como `b498ade`):
+
+- `npm run test:db` → 13 archivos, 136 tests pgTAP, PASS.
+- `npm test` → 28 archivos, 320 tests, todos pasan.
+- `npx tsc --noEmit` → 0 errores. `npm run lint` → 0 problemas.
+- `npm run build` → compila.
+- `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npx playwright test --trace off` → 30 passed.
+- CI de la rama base sobre `20b22c1` → `app`, `db` y `e2e` success. `deployments` → 0.
+
+Antes, de la noche del 17/12:
 
 Medido sobre main en `b7cac5b`, con los seis PR de la noche adentro:
 
