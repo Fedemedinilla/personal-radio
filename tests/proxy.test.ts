@@ -86,6 +86,8 @@ describe('link de invitación (?key=)', () => {
 describe('servidor mal configurado', () => {
   const bad: [name: string, value: string][] = [
     ['COOKIE_SECRET', ''],
+    ['COOKIE_SECRET', 'corto'],
+    ['COOKIE_SECRET', 's'.repeat(31)],
     ['APP_ACCESS_TOKEN', ''],
     ['APP_ACCESS_TOKEN', 'a'.repeat(31)],
     ['ADMIN_PIN', ''],

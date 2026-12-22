@@ -4,6 +4,7 @@ import {
   ACCESS_MAX_AGE_SEC,
   ACCESS_TOKEN_MIN_LENGTH,
   ADMIN_COOKIE,
+  COOKIE_SECRET_MIN_LENGTH,
   accessCookieValue,
   cookieOptions,
   isValidAccessCookie,
@@ -19,7 +20,12 @@ export async function proxy(request: NextRequest) {
   const secret = process.env.COOKIE_SECRET ?? '';
   const accessToken = process.env.APP_ACCESS_TOKEN ?? '';
   const pin = process.env.ADMIN_PIN ?? '';
-  if (!secret || accessToken.length < ACCESS_TOKEN_MIN_LENGTH || !/^\d{4}$/.test(pin)) {
+  if (
+    secret.length < COOKIE_SECRET_MIN_LENGTH ||
+    accessToken.length < ACCESS_TOKEN_MIN_LENGTH ||
+    !/^\d{4}$/.test(pin)
+  ) {
+    // No dice cuál falta: esta respuesta la ve cualquiera.
     return new NextResponse('Falta configurar el servidor', { status: 503 });
   }
 

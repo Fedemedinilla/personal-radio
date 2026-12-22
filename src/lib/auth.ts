@@ -8,6 +8,8 @@ export const ADMIN_MAX_AGE_SEC = 30 * 24 * 60 * 60;
 export const PIN_MAX_ATTEMPTS = 5;
 /** El link no pasa por el límite de intentos: tiene que ser imposible de adivinar. */
 export const ACCESS_TOKEN_MIN_LENGTH = 32;
+/** Quien tiene una cookie puede probar secretos sin conexión: uno corto se encuentra con un diccionario. */
+export const COOKIE_SECRET_MIN_LENGTH = 32;
 
 const encoder = new TextEncoder();
 

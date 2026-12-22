@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 // La base no existe acá: cada test simula las rutas de la API con page.route.
 // Los valores de abajo son de prueba, no claves reales (CLAUDE.md: las reales viven en Vercel).
 export const E2E_ENV = {
-  COOKIE_SECRET: 'e2e-cookie-secret',
+  COOKIE_SECRET: 'e2e-cookie-secret-0123456789abcdef',
   APP_ACCESS_TOKEN: 'e2e-token-0123456789abcdef0123456789',
   ADMIN_PIN: '4321',
   NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:9',
