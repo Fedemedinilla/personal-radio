@@ -1,16 +1,49 @@
 # Traspaso · personal-radio · base real lista, falta Vercel
 
+## Noche del 22/12/2026: auditoría, reproductor único y guía
+
+Nada se mergeó ni se aplicó: los PR esperan a Federico. Salen todos desde `ed2a33c`, no comparten archivos y se probaron juntos: 451 tests unitarios, 72 e2e y 179 pgTAP.
+
+| PR | Qué trae | Cuándo mergear |
+|---|---|---|
+| Fedemedinilla/personal-radio#39 | PIN solo con el link, cupos y «Cerrar sesión» | Antes de publicar |
+| Fedemedinilla/personal-radio#37 | voz-1: un solo reproductor para toda la app | Antes de la prueba en el iPhone |
+| Fedemedinilla/personal-radio#41 | Log público sin textos ajenos y notas como material (`episode@4`) | Antes del primer episodio |
+| Fedemedinilla/personal-radio#40 | Borrar una canción no deja el MP3 suelto | Antes de subir canciones |
+| Fedemedinilla/personal-radio#42 | pgTAP que recorre toda la base y una migración sin aplicar | Cualquier momento |
+| Fedemedinilla/personal-radio#43 | Cabeceras de seguridad y CSP | Solo si se puede probar el audio y la subida en producción |
+| Fedemedinilla/personal-radio#38 | Guía del iPhone para el 25/12 (`docs/prueba-iphone.md`) | Después de #37 |
+| Fedemedinilla/personal-radio#44 | Informe de la auditoría (`docs/auditorias/2026-12-22-seguridad.md`) | Después de los arreglos |
+
+Lo que cambia para quien siga:
+
+- **`COOKIE_SECRET` necesita 32 caracteres o más.** Con menos, toda la app responde 503 (#39).
+- **En un navegador nuevo, `/fede` pide antes el link de invitación** (#39).
+- **La migración `20261222010000_permisos_y_purga_pin.sql` queda pendiente de aplicar** (#42). No es urgente. Necesita el pedido explícito de Federico, en una sesión dedicada.
+- **Un arreglo a medias:** las lecturas de `src/lib/episode-sources.ts` se filtran en el log, pero sin el código del error. Conviene un PR chico que lo sume.
+- **Los episodios no salen solos:** el workflow corre solo a mano, y la app dice que salen lunes, miércoles y viernes. Después del 25 hay que tocar el botón cada vez, o hacer después-1.
+- **La app no tiene cómo borrar un episodio.** El de prueba se borra desde Supabase (`docs/prueba-iphone.md`, parte H).
+- **`/fede` no tiene pantalla para las notas secretas ni para el contexto personal.** El episodio sale sin ellos.
+
+### Decisiones de la noche
+
+- En la pregunta de la fecha del regalo se decidió por: no hay una fija, lo ideal es el 25/12/2026 (Federico, vía el Manager, 22/12/2026).
+- En la pregunta de qué va primero se decidió por: que la radio ande entera para el 25/12 sin voz, y la voz después (Federico, vía el Manager, 22/12/2026).
+- En la pregunta de los requisitos previos de voz-0 se decidió por: están resueltos, y falta confirmar la versión exacta de iOS (Federico, vía el Manager, 22/12/2026).
+- En la pregunta de la base real se decidió por: esta noche nada de Supabase real ni Vercel; la migración del #42 queda sin aplicar (Federico, vía el Manager, 22/12/2026).
+- En la pregunta de cómo entregar la noche se decidió por: PR independientes desde main, sin encadenar, sin compartir archivos y de hasta 20 archivos cada uno (Federico, vía el Manager, 22/12/2026).
+
 ## Puesta en marcha (22/12/2026)
 
 - **Base real creada:** proyecto «Personal Radio» en Supabase, plan gratuito, `us-east-1`. Las seis migraciones están aplicadas, en orden y de a una.
 - **Verificado en la base:**
-  - el MD5 del SQL aplicado coincide con el de cada archivo de `supabase/migrations/`;
+  - el MD5 del SQL aplicado coincide con el de cada uno de los seis archivos aplicados;
   - 13 tablas, las 13 con RLS forzado, sin políticas y sin permisos para `anon` ni `authenticated`;
   - los buckets `episodes-audio` y `songs-audio` son privados, solo `audio/mpeg` y hasta 20 MB.
 - **Ojo con las versiones:** la base registró cada migración con la hora en que se aplicó (`20261222051345` a `20261222051626`), no con la del nombre del archivo. No uses `supabase db push` sin reparar antes ese historial: querría aplicarlas otra vez.
 - **La red de la sesión llega a Supabase y a Vercel.** No hay conector de Vercel: esa parte la hace Federico desde el navegador.
 - **Falta:** conectar Vercel con las 5 claves, los GET en producción, la primera canción y la prueba en el iPhone.
-- **Plan nuevo:** manejar la radio por voz, en `docs/plan-voz.md`. Sin código. Arranca después de la puesta en marcha.
+- **Plan nuevo:** manejar la radio por voz, en `docs/plan-voz.md`. voz-1 está en PR (#37); el resto arranca después del 25/12.
 
 ### Decisiones
 
@@ -57,7 +90,7 @@ Cada paso salió en su propio PR, con su test en rojo primero, y el mapa del roa
   | Fedemedinilla/personal-radio#14 | Job `e2e`: Playwright con axe, iPhone 15 emulado | `b7cac5b` |
 
 - **Etapa 2:** ver la tabla de «Etapa 2: decisiones y avance», más abajo. radio-2, radio-3, radio-4 y diseno-5 están en verde.
-- **En curso:** nada.
+- **En curso:** los PR de la noche del 22/12, listos y sin mergear (primera sección).
 - **No empezado:**
   - radio-1 sigue «en espera»: las listas de temas y recomendaciones. El episodio sale igual sin ellas.
   - Prueba en iPhone real (diseno-6): la hace Federico cuando Vercel publique la app.
@@ -144,10 +177,10 @@ Decisiones de Federico (19/12, vía el Manager):
    - la app está instalada, no en una pestaña de Safari;
    - es la primera vez del día: si después va a Notas, se queda ahí;
    - el episodio de hoy ya salió.
-8. **Un guion fuera de largo dos veces sale igual, con un aviso** (`src/lib/episode-pipeline.ts:91`). Si es inválido dos veces, corta y no guarda nada.
+8. **Un guion fuera de largo dos veces sale igual, con un aviso** (`src/lib/episode-pipeline.ts`). Si es inválido dos veces, corta y no guarda nada.
 9. **Sin `GEMINI_API_KEY`, el episodio sale sin audio** y lo avisa (`src/lib/episode-audio.ts:22`).
 10. **El workflow del episodio arranca solo a mano** (`.github/workflows/episode.yml:6`), sin cron por ahora. Corre de a uno y un segundo pedido espera en vez de cortar el primero (`.github/workflows/episode.yml:21`). Los inputs entran por `env` y nunca se escriben en el shell (`.github/workflows/episode.yml:45`).
-11. **Sin fecha, el botón arma el próximo día de episodio**, lo mismo que hace el script (`src/lib/episode-pipeline.ts:187`). La casilla «Rehacerlo aunque ya exista» manda `force` (`src/components/FedeEpisodeButton.tsx:24`). Si ya hay una corrida en cola o en curso, la ruta responde 409 y no dispara otra (`src/app/api/fede/episode/route.ts:17`).
+11. **Sin fecha, el botón arma el próximo día de episodio**, lo mismo que hace el script (`nextEpisodeDate` en `src/lib/episode-date.ts:19`). La casilla «Rehacerlo aunque ya exista» manda `force` (`src/components/FedeEpisodeButton.tsx:24`). Si ya hay una corrida en cola o en curso, la ruta responde 409 y no dispara otra (`src/app/api/fede/episode/route.ts:17`).
 
 CI de main sobre `8086a42`: `app`, `db` y `e2e` success. Queda la primera corrida real con las claves. Web Push (paso 6) espera el pedido de Federico.
 
@@ -237,7 +270,7 @@ Lo hace Federico:
    - Listo cuando las listas están en la base y radio-1 sale de «en espera».
 2. **Conectar el repo en Vercel.**
    - Listo cuando `gh api repos/Fedemedinilla/personal-radio/deployments` devuelve al menos un deploy de producción.
-3. **Cargar las 5 claves en Vercel:** `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_ACCESS_TOKEN` (32 caracteres o más), `ADMIN_PIN` (4 dígitos) y `COOKIE_SECRET`.
+3. **Cargar las 5 claves en Vercel:** `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_ACCESS_TOKEN` (32 caracteres o más), `ADMIN_PIN` (4 dígitos, al azar) y `COOKIE_SECRET` (32 caracteres o más).
    - Listo cuando la app publicada no responde 503 y `/?key=…` deja entrar.
 4. **Hecho el 22/12: aplicar las seis migraciones** a la base real, en este orden y antes del primer deploy, en una sesión dedicada y con su pedido explícito:
    1. `supabase/migrations/20261215000000_dia1_schema.sql`;
@@ -276,6 +309,10 @@ Lo hace una sesión, solo si Federico lo pide:
 - La bienvenida y el modo noche guardan su «Ahora no» en localStorage. En navegación privada vuelven a aparecer, y es a propósito.
 
 ## Afirmaciones sin verificar
+
+- [SIN VERIFICAR] Que la CSP de #43 deje sonar el audio y subir canciones en iOS real y contra el Supabase real.
+- [SIN VERIFICAR] Que con la pantalla bloqueada la canción siguiente arranque sola (#37). Los e2e corren en Chromium.
+- [SIN VERIFICAR] Que borrar de Storage un archivo inexistente no dé error (#40).
 
 - [SIN VERIFICAR] Si iOS pasa la cookie de Safari a la app instalada. Si no la pasa, entra `/sin-acceso`.
 - [SIN VERIFICAR] El Wake Lock de Pausa en un iPhone real. Solo se probó una versión simulada.

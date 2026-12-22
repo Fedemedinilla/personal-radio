@@ -1,6 +1,6 @@
 # Plan · Manejar la radio por voz
 
-22/12/2026 · Plan aprobado por Federico, sin código todavía. Arranca después de la puesta en marcha, porque el prototipo necesita la app publicada con HTTPS.
+22/12/2026 · Plan aprobado por Federico. voz-1 está en PR ([#37](https://github.com/Fedemedinilla/personal-radio/pull/37)). El resto arranca después del 25/12: la radio tiene que andar entera sin voz, y el prototipo necesita la app publicada con HTTPS.
 
 ## Qué es
 
@@ -59,7 +59,7 @@ Las notas de `author = 'fede'` nunca llegan a la voz: son la sorpresa del cierre
 | Paso | Qué incluye | Listo cuando |
 |---|---|---|
 | voz-0 | Prototipo detrás del PIN de `/fede`, con dos funciones ya sobre el registro | En un iPhone real entiende, pone una canción y vuelve a escuchar con un toque |
-| voz-1 | Un reproductor único para toda la app. Hoy el `<audio>` vive en la pestaña Radio (`src/components/RadioPlayer.tsx:83`, `src/components/RadioSongs.tsx:120`) | Cambiar de pestaña no corta el audio y la pantalla bloqueada sigue andando |
+| voz-1 | Un reproductor único para toda la app, con su barrita. **En PR: [#37](https://github.com/Fedemedinilla/personal-radio/pull/37)** | Cambiar de pestaña no corta el audio y la pantalla bloqueada sigue andando |
 | voz-2 | Ruta del token, topes y tabla de uso sin contenido, con RLS y pgTAP | Al llegar a un tope no se abren más sesiones |
 | voz-3 | El registro completo, su guía y todas las funciones | Pasan los tests del requisito de arriba, y cada función rechaza datos inválidos |
 | voz-4 | Pantalla de escucha, aviso de privacidad y errores | Pasan e2e y axe |
@@ -85,8 +85,14 @@ La tabla de voz-2 es una migración nueva. Aplicarla a la base real necesita otr
 - [SIN VERIFICAR] Que Google vuelva a cobrar el historial en cada turno. Lo dice una fuente externa y subiría el costo.
 - [SIN VERIFICAR] Cómo cortar una sesión desde el servidor. Si no se puede, el tope por sesión depende del vencimiento del token.
 
-## Falta que Federico conteste
+## Lo que contestó Federico (vía el Manager, 22/12/2026)
 
-1. Si ella es mayor de 18: [Google lo exige](https://aistudio.google.com/docs/terms). Bloquea voz-0.
-2. Si hay una fecha para el regalo.
-3. Qué iPhone y versión de iOS usa ella, y si hay uno para probar. Bloquea el cierre de voz-0.
+- **Requisitos previos de voz-0:** resueltos. Ya no lo bloquean.
+- **Fecha:** no hay una fija. Lo ideal es el 25/12/2026, con la radio entera y sin voz.
+- **iPhone:** falta confirmar la versión exacta de iOS, que bloquea el cierre de voz-0.
+
+## Para voz-0
+
+- La política de seguridad de [#43](https://github.com/Fedemedinilla/personal-radio/pull/43) cierra el micrófono y las conexiones a Google. Hay que abrir `microphone=(self)` y sumar el servidor de Gemini en `connect-src`.
+- El reproductor de voz-1 ya tiene los mandos que va a usar la voz: poner el episodio o una canción, pausar, seguir, siguiente, anterior y saltar.
+- Ese reproductor existe solo en Notas, Radio y Pausa (`src/app/(tabs)/layout.tsx` de #37). `/fede` queda afuera, así que voz-0 tiene que montar ahí `PlayerProvider` o hacer el prototipo en otra ruta.
