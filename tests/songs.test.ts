@@ -231,6 +231,21 @@ describe('borrar y ordenar', () => {
     expect(storage.uploaded.size).toBe(0);
   });
 
+  it('si la base no borra la fila, falla; el reintento anda aunque el MP3 ya no esté', async () => {
+    const song = await readySong('Uno');
+    const failedDelete = { eq: async () => ({ data: null, error: { message: 'base caída' } }) };
+    const broken = {
+      storage: current.storage,
+      from: (table: string) => ({ ...current.from(table), delete: () => failedDelete }),
+    } as unknown as SupabaseClient;
+    await expect(deleteSong(broken, song.id)).rejects.toThrow('base caída');
+    expect((await listSongs(current)).map((s) => s.id)).toEqual([song.id]);
+    expect(storage.uploaded.size).toBe(0);
+
+    expect(await deleteSong(current, song.id)).toBe(true);
+    expect(await listSongs(current)).toEqual([]);
+  });
+
   it('borra también una pendiente sin MP3 y no toca los archivos de las demás', async () => {
     const other = await readySong('Otra');
     const { song } = await createSongUpload(current, { title: 'A medio subir', note: null, size_bytes: 10 });
