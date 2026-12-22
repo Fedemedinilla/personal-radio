@@ -13,7 +13,9 @@ export default function AdminLogin() {
         redirectTo="/fede"
         numeric
       />
-      <p className="text-sm text-muted">Tenés 5 intentos por hora.</p>
+      <p className="text-sm text-muted">
+        Tenés 5 intentos por hora. En un navegador nuevo, abrí antes el link de invitación.
+      </p>
     </main>
   );
 }

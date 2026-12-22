@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { ADMIN_COOKIE, ADMIN_MAX_AGE_SEC, adminCookieValue, clientIp, cookieOptions, hashIp, isValidPin } from '@/lib/auth';
 import { serverEnv } from '@/lib/env';
 import { clearAttempts, registerAttempt } from '@/lib/limits';
-import { handleError, jsonError, readJson } from '@/lib/session';
+import { handleError, hasAccess, jsonError, readJson } from '@/lib/session';
 import { supabaseAdmin } from '@/lib/supabase';
 import { pinSchema } from '@/lib/validation';
 
@@ -10,6 +10,10 @@ export async function POST(request: NextRequest) {
   try {
     const secret = serverEnv('COOKIE_SECRET');
     const pin = serverEnv('ADMIN_PIN');
+    // Sin el link de invitación no se prueba el PIN ni se gasta el cupo global de intentos.
+    if (!(await hasAccess(request))) {
+      return jsonError(401, 'Abrí primero el link de invitación en este navegador y después poné el PIN.');
+    }
     const body = pinSchema.safeParse(await readJson(request));
     if (!body.success) return jsonError(400, 'El PIN son 4 números');
 
@@ -17,7 +21,7 @@ export async function POST(request: NextRequest) {
     const ipHash = await hashIp(secret, clientIp(request.headers), 'pin');
     // El intento se cuenta antes de mirar el PIN: así el límite vale también para el que acierta.
     if (!(await registerAttempt(db, ipHash, 'pin'))) {
-      return jsonError(429, 'Demasiados intentos. Probá de nuevo en una hora.');
+      return jsonError(429, 'Demasiados intentos. Probá más tarde.');
     }
     if (!(await isValidPin(secret, pin, body.data.pin))) {
       return jsonError(401, 'PIN incorrecto');
