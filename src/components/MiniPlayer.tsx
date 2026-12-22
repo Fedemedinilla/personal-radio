@@ -8,7 +8,7 @@ import { IconClose, IconPauseBars, IconPlay } from './icons';
 import { PlayerError } from './PlayerError';
 import { usePlayer, usePlayerState } from './PlayerProvider';
 
-/** Fuera de Radio, lo que suena: pausar o seguir, volver a Radio y, en pausa, cerrarla. */
+/** Fuera de Radio, lo que suena: pausar o seguir, volver a Radio y, en pausa, cerrarla (ver showsMiniPlayer). */
 export function MiniPlayer() {
   const player = usePlayer();
   const visible = usePlayerState(showsMiniPlayer);
@@ -16,8 +16,20 @@ export function MiniPlayer() {
   const status = usePlayerState((s) => s.status);
   const onRadio = tabForPath(usePathname())?.id === 'radio';
 
-  if (!visible || !track || onRadio) return null;
+  if (!visible || !track) return null;
   const playing = status === 'playing';
+  const label = (
+    <>
+      <span className="truncate font-semibold">{track.title}</span>
+      <span className="truncate text-[13px] text-leaf-deep">{track.artist}</span>
+    </>
+  );
+  const labelStyle = 'flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-xl px-2';
+  const close = () => {
+    player.dismiss();
+    // El botón desaparece: el foco pasa a la pestaña actual en vez de volver al principio de la página.
+    document.querySelector<HTMLElement>('.tab-bar [aria-current="page"]')?.focus({ preventScroll: true });
+  };
 
   return (
     <section aria-label="Lo que estás escuchando" className="mini-player border-t border-ink/10 bg-fern text-ink">
@@ -30,15 +42,18 @@ export function MiniPlayer() {
         >
           {playing ? <IconPauseBars size={22} /> : <IconPlay size={22} />}
         </button>
-        <Link href="/radio" className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-xl px-2">
-          <span className="sr-only">Volver a Radio: </span>
-          <span className="truncate font-semibold">{track.title}</span>
-          <span className="truncate text-[13px] text-leaf-deep">{track.artist}</span>
-        </Link>
+        {onRadio ? (
+          <div className={labelStyle}>{label}</div>
+        ) : (
+          <Link href="/radio" className={labelStyle}>
+            <span className="sr-only">Volver a Radio: </span>
+            {label}
+          </Link>
+        )}
         {!playing && (
           <button
             type="button"
-            onClick={player.dismiss}
+            onClick={close}
             aria-label="Cerrar el reproductor"
             className="flex size-11 shrink-0 items-center justify-center rounded-full text-leaf-deep active:bg-paper/60"
           >

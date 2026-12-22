@@ -2,16 +2,21 @@
 
 import { createContext, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPlayer, type Player, type PlayerState } from '@/lib/player';
-import { fetchTracks } from '@/lib/radio-client';
+import { fetchTracks, NoAccessError } from '@/lib/radio-client';
 
 const PlayerContext = createContext<Player | null>(null);
+
+/** Sin acceso no alcanza con otro play: al recargar, el proxy la lleva a /sin-acceso, como en Radio. */
+const onFail = (reason: unknown) => {
+  if (reason instanceof NoAccessError) window.location.reload();
+};
 
 /**
  * El único <audio> de la app (SPEC §5.1). Vive en el layout de las pestañas, así cambiar de pestaña
  * no lo toca. Es un <audio> de verdad, no Web Audio, para que iOS lo siga con la pantalla bloqueada.
  */
 export function PlayerProvider({ children }: { children: ReactNode }) {
-  const [player] = useState(() => createPlayer({ refresh: fetchTracks }));
+  const [player] = useState(() => createPlayer({ refresh: fetchTracks, onFail }));
   const audioRef = useRef<HTMLAudioElement>(null);
   // Antes de los efectos de las vistas, que ya cargan el episodio. Al salir de las pestañas lo suelta.
   useLayoutEffect(() => (audioRef.current ? player.attach(audioRef.current) : undefined), [player]);

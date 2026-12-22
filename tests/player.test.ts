@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SIGNED_URL_SECONDS } from '@/lib/episode-storage';
 import { actionsFor, positionStateFor } from '@/lib/media-session';
-import { createPlayer, isExpired, showsMiniPlayer, INITIAL_PLAYER_STATE, type PlayerAudio, type Track, type TrackKind } from '@/lib/player';
+import { createPlayer, isEngaged, isExpired, showsMiniPlayer, INITIAL_PLAYER_STATE, type PlayerAudio, type Track, type TrackKind } from '@/lib/player';
 
 // Un <audio> de mentira que sigue el orden de la especificación: cambiar src frena sin avisar,
 // play() rechazado llega después, y al terminar va «pause» antes que «ended».
@@ -89,6 +89,7 @@ const songs = () => [track('song', 's1'), track('song', 's2'), track('song', 's3
 
 let audio: FakeAudio;
 let refresh: ReturnType<typeof vi.fn<(kind: TrackKind) => Promise<Track[]>>>;
+let onFail: ReturnType<typeof vi.fn<(reason: unknown) => void>>;
 let player: ReturnType<typeof createPlayer>;
 let detach: () => void;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -101,7 +102,8 @@ beforeEach(() => {
     version++;
     return kind === 'song' ? songs() : [track('episode', 'e1'), track('episode', 'e2')];
   });
-  player = createPlayer({ refresh, now: () => now });
+  onFail = vi.fn<(reason: unknown) => void>();
+  player = createPlayer({ refresh, onFail, now: () => now });
   detach = player.attach(audio);
 });
 
@@ -148,6 +150,32 @@ describe('una sola pista', () => {
     player.playSong(songs(), 's1');
     player.selectEpisode(track('episode', 'e1'));
     expect(player.getState()).toMatchObject({ status: 'playing', track: { id: 's1' } });
+  });
+});
+
+describe('la barrita y lo que muestra Radio', () => {
+  it('no aparece si la pista tiene sus mandos en pantalla, y sí cuando dejan de estar', () => {
+    player.playSong(songs(), 's1');
+    player.setOnScreen('song', ['s1', 's2']);
+    expect(showsMiniPlayer(player.getState())).toBe(false);
+    // Volvió la lista sin la que suena, o vacía porque Storage no firmó.
+    player.setOnScreen('song', ['s2']);
+    expect(showsMiniPlayer(player.getState())).toBe(true);
+    // El episodio en pantalla no tiene los mandos de la canción, aunque compartan id.
+    player.setOnScreen('episode', ['s1']);
+    expect(showsMiniPlayer(player.getState())).toBe(true);
+  });
+
+  it('Radio sigue a lo que está a medio escuchar: sonando, en pausa por la mitad o con error', () => {
+    player.playEpisode(track('episode', 'e1'));
+    expect(isEngaged(player.getState())).toBe(true);
+    player.pause();
+    expect(isEngaged(player.getState())).toBe(false);
+    audio.loaded();
+    audio.at(5);
+    expect(isEngaged(player.getState())).toBe(true);
+    expect(isEngaged({ ...player.getState(), status: 'error', time: 0 })).toBe(true);
+    expect(isEngaged({ ...player.getState(), status: 'ended' })).toBe(false);
   });
 });
 
@@ -217,6 +245,17 @@ describe('velocidad y posición', () => {
     expect(player.getState().rate).toBe(1);
   });
 
+  it('mostrar otro episodio no le cambia la velocidad al que quedó por la mitad', () => {
+    player.playEpisode(track('episode', 'e1'));
+    audio.loaded();
+    audio.at(30);
+    player.cycleRate();
+    player.pause();
+    player.cueEpisode(track('episode', 'e2'));
+    expect(audio.playbackRate).toBe(1.25);
+    expect(player.getState()).toMatchObject({ rate: 1.25, track: { id: 'e1' } });
+  });
+
   it('saltar no se pasa de los bordes, y antes de los metadatos queda pendiente', () => {
     player.cueEpisode(track('episode', 'e1'));
     player.seekBy(15);
@@ -242,6 +281,112 @@ describe('velocidad y posición', () => {
 });
 
 describe('direcciones vencidas', () => {
+  it('pausar y darle play con la lista vieja de la pantalla no pisa la cola renovada', async () => {
+    const old = songs();
+    player.playSong(old, 's1');
+    audio.loaded();
+    player.pause();
+    now = 7 * HOUR;
+    player.playSong(old, 's1');
+    await settle();
+    audio.loaded();
+    player.pause();
+    player.playSong(old, 's1');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    audio.finish();
+    expect(audio.src).toBe('s2?v=2');
+  });
+
+  it('renueva la cola antes de que termine la canción, sin tocar lo que suena', async () => {
+    now = 0;
+    const old = songs();
+    now = 5 * HOUR + 54 * 60 * 1000;
+    // Esta todavía sirve, pero la siguiente ya no va a servir cuando termine (dura 100 s).
+    player.playSong(old, 's1');
+    await settle();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(audio.log).toEqual(['src s1?v=1', 'play']);
+    audio.loaded();
+    audio.finish();
+    expect(audio.src).toBe('s2?v=2');
+    await settle();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('si no pudo renovar la cola por adelantado, la canción sigue y no insiste', async () => {
+    const old = songs();
+    now = 5 * HOUR + 54 * 60 * 1000;
+    refresh.mockRejectedValue(new Error('sin red'));
+    player.playSong(old, 's1');
+    await settle();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(player.getState().status).toBe('playing');
+  });
+
+  it('la misma pista se renueva cada vez que vence, no solo la primera', async () => {
+    player.playEpisode(track('episode', 'e1'));
+    audio.loaded();
+    audio.at(20);
+    for (const hours of [7, 14]) {
+      player.pause();
+      now = hours * HOUR;
+      player.toggle();
+      await settle();
+      audio.loaded();
+    }
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(audio.src).toBe('e1?v=3');
+    expect(player.getState()).toMatchObject({ status: 'playing', time: 20 });
+  });
+
+  it('si borraron la que seguía, la saltea', async () => {
+    player.playSong(songs(), 's1');
+    audio.loaded();
+    refresh.mockImplementation(async () => [track('song', 's1'), track('song', 's3')]);
+    audio.finish();
+    audio.breakDown();
+    await settle();
+    expect(player.getState()).toMatchObject({ status: 'playing', track: { id: 's3' } });
+    expect(player.getState().songs.map((s) => s.id)).toEqual(['s1', 's3']);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('si borraron la que suena, sigue y después pasa a la que venía', () => {
+    player.playSong(songs(), 's2');
+    audio.loaded();
+    player.updateSongs([]);
+    player.updateSongs([track('song', 's3')]);
+    expect(audio.src).toBe('s2?v=1');
+    audio.finish();
+    expect(player.getState()).toMatchObject({ status: 'playing', track: { id: 's3' } });
+  });
+
+  it('si la última termina mientras se renueva, el próximo play empieza de cero', async () => {
+    player.playSong(songs(), 's3');
+    audio.loaded();
+    audio.at(98);
+    player.pause();
+    now = 7 * HOUR;
+    player.toggle();
+    audio.finish();
+    await settle();
+    player.play();
+    audio.loaded();
+    expect(audio.src).toBe('s3?v=2');
+    expect(audio.currentTime).toBe(0);
+    expect(player.getState()).toMatchObject({ status: 'playing', time: 0 });
+  });
+
+  it('al no poder seguir informa el motivo, para distinguir el acceso vencido de la falta de red', async () => {
+    const reason = new Error('Sin acceso');
+    refresh.mockRejectedValueOnce(reason);
+    player.playEpisode(track('episode', 'e1'));
+    audio.breakDown();
+    await settle();
+    expect(player.getState().status).toBe('error');
+    expect(onFail).toHaveBeenCalledExactlyOnceWith(reason);
+  });
+
   it('vence un poco antes de las 6 horas', () => {
     expect(isExpired({ fetchedAt: 0 }, 5 * HOUR)).toBe(false);
     expect(isExpired({ fetchedAt: 0 }, SIGNED_URL_SECONDS * 1000)).toBe(true);
@@ -376,6 +521,21 @@ describe('pantalla bloqueada', () => {
     expect(Object.keys(actionsFor('song', player)).sort()).toEqual(['nexttrack', 'pause', 'play', 'previoustrack', 'seekto']);
   });
 
+  it('los mandos de la pantalla bloqueada mueven el audio para el lado correcto', () => {
+    player.playEpisode(track('episode', 'e1'));
+    audio.loaded();
+    const press = (action: 'seekbackward' | 'seekforward' | 'seekto', details: Omit<MediaSessionActionDetails, 'action'> = {}) => {
+      player.seekTo(40);
+      actionsFor('episode', player)[action]?.({ action, ...details });
+      return audio.currentTime;
+    };
+    expect(press('seekbackward')).toBe(25);
+    expect(press('seekforward')).toBe(55);
+    expect(press('seekbackward', { seekOffset: 10 })).toBe(30);
+    expect(press('seekforward', { seekOffset: 10 })).toBe(50);
+    expect(press('seekto', { seekTime: 72 })).toBe(72);
+  });
+
   it('la posición siempre va con números válidos', () => {
     const e1 = track('episode', 'e1');
     expect(positionStateFor(INITIAL_PLAYER_STATE)).toBeNull();
@@ -383,5 +543,64 @@ describe('pantalla bloqueada', () => {
     expect(positionStateFor({ track: e1, time: 5, duration: Infinity, rate: 1 })).toBeNull();
     expect(positionStateFor({ track: e1, time: 101, duration: 100, rate: 1.5 })).toEqual({ duration: 100, position: 100, playbackRate: 1.5 });
     expect(positionStateFor({ track: track('song', 's1'), time: 5, duration: 100, rate: 1.5 })?.playbackRate).toBe(1);
+  });
+});
+
+describe('la posición en la pantalla bloqueada', () => {
+  let session: { metadata: unknown; playbackState: string; setActionHandler: ReturnType<typeof vi.fn>; setPositionState: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    session = { metadata: null, playbackState: 'none', setActionHandler: vi.fn(), setPositionState: vi.fn() };
+    vi.stubGlobal('navigator', { mediaSession: session });
+    vi.stubGlobal('MediaMetadata', class {});
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('se informa al cargar, al saltar y al cambiar la velocidad', () => {
+    player.playEpisode(track('episode', 'e1', null));
+    audio.loaded(80);
+    expect(session.setPositionState).toHaveBeenLastCalledWith({ duration: 80, position: 0, playbackRate: 1 });
+    player.seekTo(30);
+    audio.emit('seeked');
+    expect(session.setPositionState).toHaveBeenLastCalledWith({ duration: 80, position: 30, playbackRate: 1 });
+    player.cycleRate();
+    audio.emit('ratechange');
+    expect(session.setPositionState).toHaveBeenLastCalledWith({ duration: 80, position: 30, playbackRate: 1.25 });
+    expect(session.playbackState).toBe('playing');
+  });
+
+  it('si la red frena el audio, se corrige con la posición real', () => {
+    player.playEpisode(track('episode', 'e1'));
+    audio.loaded();
+    for (const [event, seconds] of [['waiting', 12], ['playing', 13]] as const) {
+      audio.currentTime = seconds;
+      audio.emit(event);
+      expect(session.setPositionState).toHaveBeenLastCalledWith({ duration: 100, position: seconds, playbackRate: 1 });
+    }
+  });
+
+  it('una pista sin duración no hereda la posición de la anterior', () => {
+    player.playSong([track('song', 's1'), track('song', 's2', null)], 's1');
+    audio.loaded();
+    audio.finish();
+    expect(session.setPositionState).toHaveBeenLastCalledWith(undefined);
+    audio.loaded(50);
+    session.setPositionState.mockClear();
+    detach();
+    expect(session.setPositionState).toHaveBeenLastCalledWith(undefined);
+    expect(session.playbackState).toBe('none');
+  });
+
+  it('si el navegador la rechaza, el audio sigue andando', () => {
+    session.setPositionState.mockImplementation(() => {
+      throw new TypeError();
+    });
+    player.playEpisode(track('episode', 'e1'));
+    audio.loaded();
+    audio.at(3);
+    expect(player.getState()).toMatchObject({ status: 'playing', time: 3 });
+    expect(audio.paused).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { isSameTrack, trackKey, type Track } from '@/lib/player';
 import { formatTime, SEEK_STEP_SEC } from '@/lib/radio';
 import { IconPauseBars, IconPlay, IconSkip } from './icons';
@@ -21,6 +21,11 @@ export function RadioPlayer({ track }: { track: Track }) {
   useEffect(() => {
     player.cueEpisode(track);
   }, [player, track]);
+  // Antes de pintar, así la barrita no aparece un instante. Next limpia esto al salir de Radio.
+  useLayoutEffect(() => {
+    player.setOnScreen('episode', [track.id]);
+    return () => player.setOnScreen('episode', []);
+  }, [player, track.id]);
 
   const playing = status === 'playing';
   const total = loadedDuration || track.durationSec || 0;

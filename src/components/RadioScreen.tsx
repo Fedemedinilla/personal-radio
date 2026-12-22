@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { episodeDateLabel } from '@/lib/radio';
+import { isEngaged } from '@/lib/player';
 import { fetchEpisodes, NoAccessError, type EpisodeItem } from '@/lib/radio-client';
 import { summaryBlocks } from '@/lib/summary';
 import { IconRadio } from './icons';
 import { FernFrond, SeedSprout } from './illustrations';
 import { LeafLight } from './LeafLight';
-import { usePlayer } from './PlayerProvider';
+import { usePlayer, usePlayerState } from './PlayerProvider';
 import { RadioPlayer } from './RadioPlayer';
 import { RadioSongs } from './RadioSongs';
 
@@ -39,14 +40,16 @@ function Summary({ md }: { md: string }) {
 export function RadioScreen() {
   const player = usePlayer();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
-  // El que eligió de la lista, y el que sonaba al llegar a Radio: ese manda, aunque haya otro más nuevo.
+  const loaded = usePlayerState((s) => (s.track?.kind === 'episode' ? s.track : null));
+  // El que eligió de la lista, y el que estaba a medio escuchar al llegar a Radio: ese manda, aunque haya
+  // otro más nuevo. Si cerró la barrita ya no quería seguirlo.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [followedId, setFollowedId] = useState<string | null>(null);
 
   const receive = useCallback(
     (episodes: EpisodeItem[]) => {
-      const { track, status } = player.getState();
-      setFollowedId(track?.kind === 'episode' && status === 'playing' ? track.id : null);
+      const state = player.getState();
+      setFollowedId(state.track?.kind === 'episode' && isEngaged(state) && !state.dismissed ? state.track.id : null);
       setLoad({ state: 'ready', episodes });
     },
     [player],
@@ -77,6 +80,8 @@ export function RadioScreen() {
   const episodes = load.state === 'ready' ? load.episodes : [];
   const shown = episodes.find((e) => e.view.id === followedId) ?? episodes.find((e) => e.view.id === selectedId) ?? episodes[0];
   const current = shown?.view;
+  // Si esta vez Storage no lo firmó pero ya está cargado, conserva sus mandos.
+  const track = shown?.track ?? (loaded && loaded.id === current?.id ? loaded : null);
 
   const select = ({ view, track }: EpisodeItem) => {
     setSelectedId(view.id);
@@ -130,8 +135,8 @@ export function RadioScreen() {
               <p className="text-[13px] text-muted">{episodeDateLabel(current.publish_date)}</p>
               <h2 className="text-lg font-semibold">{current.title}</h2>
             </div>
-            {shown.track ? (
-              <RadioPlayer key={current.id} track={shown.track} />
+            {track ? (
+              <RadioPlayer key={current.id} track={track} />
             ) : (
               <p className="text-muted">Este episodio salió solo escrito.</p>
             )}

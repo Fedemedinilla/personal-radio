@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { songDurationLabel } from '@/lib/playlist';
 import { fetchSongs, type SongItem } from '@/lib/radio-client';
 import { IconPauseBars, IconPlay } from './icons';
@@ -13,7 +13,8 @@ export function RadioSongs() {
   const player = usePlayer();
   const [songs, setSongs] = useState<SongItem[]>([]);
   const lastSongId = usePlayerState((s) => s.lastSongId);
-  const status = usePlayerState((s) => (s.track?.kind === 'song' ? s.status : 'idle'));
+  const playingId = usePlayerState((s) => (s.track?.kind === 'song' && s.status === 'playing' ? s.track.id : null));
+  const failedId = usePlayerState((s) => (s.track?.kind === 'song' && s.status === 'error' ? s.track.id : null));
 
   useEffect(() => {
     let alive = true;
@@ -30,6 +31,11 @@ export function RadioSongs() {
       alive = false;
     };
   }, [player]);
+  // Si borraron la que suena, la lista vuelve sin ella y sus mandos pasan a la barrita.
+  useLayoutEffect(() => {
+    player.setOnScreen('song', songs.map((s) => s.view.id));
+    return () => player.setOnScreen('song', []);
+  }, [player, songs]);
 
   const current = songs.find((s) => s.view.id === lastSongId) ?? songs[0];
   if (!current) return null;
@@ -43,7 +49,7 @@ export function RadioSongs() {
       <ol className="flex flex-col gap-1">
         {songs.map(({ view: s }) => {
           const active = s.id === current.view.id;
-          const playing = active && status === 'playing';
+          const playing = s.id === playingId;
           return (
             <li key={s.id}>
               <button
@@ -69,7 +75,7 @@ export function RadioSongs() {
           );
         })}
       </ol>
-      {status === 'error' && <PlayerError />}
+      {songs.some((s) => s.view.id === failedId) && <PlayerError />}
     </section>
   );
 }

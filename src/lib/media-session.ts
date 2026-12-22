@@ -59,6 +59,15 @@ function setHandlers(session: MediaSession, handlers: Partial<Record<Action, Med
   }
 }
 
+/** Con null la borra: si no, quedaría la de la pista anterior. */
+function setPosition(session: MediaSession, position: MediaPositionState | null) {
+  try {
+    session.setPositionState?.(position ?? undefined);
+  } catch {
+    // Sin posición, la pantalla bloqueada muestra igual el título y los mandos.
+  }
+}
+
 export function showInMediaSession(track: Track, player: Controls) {
   const session = mediaSession();
   if (!session || typeof MediaMetadata === 'undefined') return;
@@ -70,13 +79,7 @@ export function syncMediaSession(state: PlayerState) {
   const session = mediaSession();
   if (!session) return;
   session.playbackState = state.status === 'playing' ? 'playing' : 'paused';
-  const position = positionStateFor(state);
-  if (!position) return;
-  try {
-    session.setPositionState?.(position);
-  } catch {
-    // Sin posición, la pantalla bloqueada muestra igual el título y los mandos.
-  }
+  setPosition(session, positionStateFor(state));
 }
 
 export function clearMediaSession() {
@@ -84,5 +87,6 @@ export function clearMediaSession() {
   if (!session) return;
   session.metadata = null;
   session.playbackState = 'none';
+  setPosition(session, null);
   setHandlers(session, {});
 }
