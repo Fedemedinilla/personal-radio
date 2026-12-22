@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ACCESS_COOKIE, accessCookieValue } from '@/lib/auth';
 
 // Doble de la base con la misma regla que register_pin_attempt: cuenta por clave y corta al llegar al tope.
 const attempts = new Map<string, number>();
@@ -17,21 +18,30 @@ const fakeDb = {
 };
 vi.mock('@/lib/supabase', () => ({ supabaseAdmin: () => fakeDb }));
 
-const { POST } = await import('@/app/api/fede/login/route');
+const { DELETE, POST } = await import('@/app/api/fede/login/route');
 
-function login(pin: string, ip = '203.0.113.7') {
+const SECRET = 'test-secret';
+const TOKEN = 'token-de-prueba-0123456789abcdef0';
+
+/** Un pedido desde un navegador que nunca abrió el link de invitación. */
+function loginSinLink(pin: string, ip = '203.0.113.7', cookie = '') {
   return POST(
     new NextRequest('http://localhost/api/fede/login', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': ip, cookie },
       body: JSON.stringify({ pin }),
     }),
   );
 }
 
+async function login(pin: string, ip?: string) {
+  return loginSinLink(pin, ip, `${ACCESS_COOKIE}=${await accessCookieValue(SECRET, TOKEN)}`);
+}
+
 beforeEach(() => {
   attempts.clear();
-  process.env.COOKIE_SECRET = 'test-secret';
+  process.env.COOKIE_SECRET = SECRET;
+  process.env.APP_ACCESS_TOKEN = TOKEN;
   process.env.ADMIN_PIN = '4321';
 });
 
@@ -77,6 +87,50 @@ describe('POST /api/fede/login', () => {
 
   it('rechaza un cuerpo que no es un PIN de 4 dígitos sin contar el intento', async () => {
     expect((await login('12')).status).toBe(400);
+    expect(attempts.size).toBe(0);
+  });
+});
+
+describe('POST /api/fede/login sin el link de invitación', () => {
+  it('no deja probar el PIN, ni el correcto, y dice qué hacer', async () => {
+    const res = await loginSinLink('4321');
+    expect(res.status).toBe(401);
+    expect(res.headers.get('set-cookie')).toBeNull();
+    expect(((await res.json()) as { error: string }).error).toContain('link de invitación');
+    expect(attempts.size).toBe(0);
+  });
+
+  it('una cookie de acceso falsa tampoco alcanza', async () => {
+    expect((await loginSinLink('4321', '203.0.113.7', `${ACCESS_COOKIE}=basura`)).status).toBe(401);
+    expect(attempts.size).toBe(0);
+  });
+
+  it('un anónimo no puede gastar el cupo global y dejar afuera al que tiene el link', async () => {
+    for (let i = 0; i < 20; i++) await loginSinLink('0000', `192.0.2.${i}`);
+    expect((await login('4321', '192.0.2.250')).status).toBe(200);
+  });
+});
+
+describe('el aviso del 429', () => {
+  it('no promete una hora: el corte puede ser el diario', async () => {
+    attempts.set('global-day:pin', 40);
+    const res = await login('4321');
+    expect(res.status).toBe(429);
+    expect(((await res.json()) as { error: string }).error).not.toMatch(/hora/i);
+  });
+});
+
+describe('DELETE /api/fede/login (cerrar sesión)', () => {
+  it('borra la cookie de admin con los mismos atributos y no toca la base', async () => {
+    const res = await DELETE();
+    expect(res.status).toBe(200);
+    const cookie = res.headers.get('set-cookie') ?? '';
+    expect(cookie).toContain('pr_admin=;');
+    expect(cookie).toContain('Max-Age=0');
+    expect(cookie).toContain('Path=/');
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie.toLowerCase()).toContain('samesite=strict');
+    expect(cookie).not.toContain('pr_access');
     expect(attempts.size).toBe(0);
   });
 });
