@@ -16,13 +16,16 @@ import {
   type NoteUpdateInput,
 } from './types';
 
-/** Texto libre: sin espacios en las puntas y sin U+0000, que Postgres no guarda y terminaba en un 500. */
+/** Lo que Postgres no guarda y terminaba en un 500: U+0000 y medio emoji (un sustituto UTF-16 suelto). */
+const UNSTORABLE = /[\u0000\p{Surrogate}]/u;
+
+/** Texto libre: sin espacios en las puntas y sin caracteres que la base rechaza. */
 const freeText = (max: number) =>
   z
     .string()
     .trim()
     .max(max)
-    .refine((v) => !v.includes('\u0000'), 'Tiene un carácter que no se puede guardar');
+    .refine((v) => !UNSTORABLE.test(v), 'Tiene un carácter que no se puede guardar');
 
 export const newNoteSchema = z
   .object({

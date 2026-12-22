@@ -85,6 +85,14 @@ describe('carácter nulo (U+0000), que Postgres no guarda', () => {
     expect(newNoteSchema.parse({ content: 'pan\n\tleche 🌿' }).content).toBe('pan\n\tleche 🌿');
   });
 
+  // JSON.stringify lo manda como \ud83d y Postgres no lo acepta en un json: también era un 500.
+  it.each(cases)('$name: rechaza medio emoji (un sustituto UTF-16 suelto)', ({ schema, bad }) => {
+    const withHalf = (half: string) => JSON.parse(JSON.stringify(bad).replace('\\u0000', half)) as unknown;
+    expect(schema.safeParse(withHalf('\\ud83d')).success).toBe(false);
+    expect(schema.safeParse(withHalf('\\udf3f')).success).toBe(false);
+    expect(schema.safeParse(withHalf('\\ud83c\\udf3f')).success).toBe(true);
+  });
+
   it('POST /api/notes responde 400, no 500', async () => {
     process.env.COOKIE_SECRET = 'test-secret';
     process.env.APP_ACCESS_TOKEN = 'token-de-prueba-0123456789abcdef0';
