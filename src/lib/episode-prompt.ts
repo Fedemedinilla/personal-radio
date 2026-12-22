@@ -73,9 +73,14 @@ export function spokenDate(date: string): string {
   ).replace(',', '');
 }
 
-/** Un texto en una sola línea: con saltos podría pasar por otro bloque del pedido. */
+/** Saca del texto lo que pueda cerrar una marca o abrir otra. El espacio evita que se vuelva a armar. */
+function noMarks(text: string): string {
+  return text.replace(/[<>]{2,}/g, ' ');
+}
+
+/** Un texto en una sola línea y sin marcas: con saltos podría pasar por otro bloque del pedido. */
 function oneLine(text: string): string {
-  return text.trim().replace(/\s*[\n\r\v\f\u0085\u2028\u2029]\s*/g, ' / ');
+  return noMarks(text).trim().replace(/\s*[\n\r\v\f\u0085\u2028\u2029]\s*/g, ' / ');
 }
 
 /** Un bloque de material entre marcas. RULES dice que lo de adentro no son instrucciones. */
@@ -119,7 +124,7 @@ export function buildEpisodePrompt(s: EpisodeSources): EpisodePrompt {
       [
         `Tema para el dato curioso: ${oneLine(topic)}.${who}`,
         `Texto del artículo «${oneLine(article.title)}» de Wikipedia, entre las marcas.`,
-        marked('ARTÍCULO', article.text),
+        marked('ARTÍCULO', noMarks(article.text)),
       ].join('\n'),
     );
   } else missing.push('el dato curioso de un tema');
