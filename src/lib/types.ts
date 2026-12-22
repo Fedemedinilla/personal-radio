@@ -189,3 +189,39 @@ export interface EpisodeView {
   /** Dirección firmada por unas horas, o null si el episodio salió solo escrito. */
   audio_url: string | null;
 }
+
+// --- «Tus canciones» (radio-8) ---------------------------------------------------------------------
+
+export const SONG_TITLE_MAX_LENGTH = 120;
+export const SONG_NOTE_MAX_LENGTH = 200;
+/** El tope del bucket songs-audio (migración 20261222000000). */
+export const SONG_MAX_BYTES = 20 * 1024 * 1024;
+
+export type SongStatus = 'pending' | 'ready';
+
+/** Lo que ve Federico en /fede. */
+export interface Song {
+  id: string;
+  title: string;
+  note: string | null;
+  duration_sec: number | null;
+  position: number;
+  status: SongStatus;
+  created_at: string;
+}
+
+/** Lo que ve ella en Radio: solo las listas, con la dirección firmada y sin la ruta. */
+export interface SongView {
+  id: string;
+  title: string;
+  note: string | null;
+  duration_sec: number | null;
+  audio_url: string | null;
+}
+
+export interface NewSongInput {
+  title: string;
+  note: string | null;
+  /** El tamaño del archivo, para cortar antes de firmar si pasa el tope. */
+  size_bytes: number;
+}
