@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { atNoonInBuenosAires, enterAsElla } from './helpers';
+import { atNoonInBuenosAires, enterAsElla, expectNoA11yViolations, loginAsFede } from './helpers';
 
 // voz-1: un reproductor único para las tres pestañas. El audio es un tono generado acá, sin datos de nadie.
 function toneWav(seconds: number): Buffer {
@@ -224,4 +224,165 @@ test.describe('cambiar de pestaña no corta nada', () => {
     await expect.poll(async () => (await sounding(page)).map((a) => a.src)).toEqual([expect.stringContaining('s2.wav')]);
     expect((await session(page)).title).toBe('Segunda');
   });
+});
+
+const mini = (page: Page) => page.getByRole('region', { name: 'Lo que estás escuchando' });
+
+test.describe('la barrita fuera de Radio', () => {
+  test('pausa, sigue, vuelve a Radio y en pausa se cierra', async ({ page }) => {
+    await setup(page);
+    await enterAsElla(page, '/radio');
+    await page.getByRole('button', { name: 'Reproducir' }).click();
+    await expectAdvancing(page, 'e2.wav');
+    await expect(mini(page)).toHaveCount(0);
+
+    await goTo(page, 'Notas');
+    await expect(mini(page)).toContainText('Episodio nuevo');
+    // Sonando no se cierra: primero se pausa.
+    await expect(mini(page).getByRole('button', { name: 'Cerrar el reproductor' })).toHaveCount(0);
+    await mini(page).getByRole('button', { name: 'Pausar' }).click();
+    await expect.poll(() => sounding(page)).toEqual([]);
+    await mini(page).getByRole('button', { name: 'Seguir escuchando' }).click();
+    await expectAdvancing(page, 'e2.wav');
+
+    await mini(page).getByRole('link', { name: 'Volver a Radio: Episodio nuevo' }).click();
+    await expect(page).toHaveURL(/\/radio$/);
+    await expect(mini(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Pausar', exact: true }).click();
+
+    await goTo(page, 'Pausa');
+    await mini(page).getByRole('button', { name: 'Cerrar el reproductor' }).click();
+    await expect(mini(page)).toHaveCount(0);
+    await goTo(page, 'Radio');
+    expect(Number(await page.getByRole('slider', { name: 'Posición del episodio' }).inputValue())).toBeGreaterThan(0);
+  });
+
+  test('no aparece si no se escuchó nada', async ({ page }) => {
+    await setup(page);
+    await enterAsElla(page, '/radio');
+    await expect(page.getByRole('button', { name: 'Reproducir' })).toBeVisible();
+    await goTo(page, 'Notas');
+    await expect(mini(page)).toHaveCount(0);
+  });
+
+  test('no tapa el final de la pantalla y se toca con 44 px', async ({ page }) => {
+    await setup(page);
+    await page.route('**/api/notes', (r) =>
+      r.fulfill({
+        json: {
+          notes: Array.from({ length: 8 }, (_, i) => ({ id: `${i}`, content: `Nota ${i}`, color: 'sage', status: 'pending', created_at: '2026-12-16T12:00:00Z', updated_at: '2026-12-16T12:00:00Z' })),
+        },
+      }),
+    );
+    await enterAsElla(page, '/radio');
+    await page.getByRole('button', { name: 'Escuchar Primera' }).click();
+    await expectAdvancing(page, 's1.wav');
+    await goTo(page, 'Notas');
+    await mini(page).getByRole('button', { name: 'Pausar' }).click();
+    for (const control of [
+      mini(page).getByRole('button', { name: 'Seguir escuchando' }),
+      mini(page).getByRole('link'),
+      mini(page).getByRole('button', { name: 'Cerrar el reproductor' }),
+    ]) {
+      const box = (await control.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(page.getByText('Nota 7')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const last = (await page.getByRole('button', { name: 'Borrar' }).last().boundingBox())!;
+    const bar = (await mini(page).boundingBox())!;
+    expect(last.y + last.height).toBeLessThanOrEqual(bar.y);
+    // La respiración entra entera: «Terminar» queda arriba de la barrita, sin scroll.
+    await goTo(page, 'Pausa');
+    await page.getByRole('button', { name: '5 minutos' }).click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const stop = (await page.getByRole('button', { name: 'Terminar' }).boundingBox())!;
+    expect(stop.y + stop.height).toBeLessThanOrEqual((await mini(page).boundingBox())!.y);
+  });
+
+  for (const [when, iso] of [
+    ['de día', '2026-12-16T15:00:00Z'],
+    ['de noche', '2026-12-17T02:30:00Z'],
+  ] as const) {
+    test(`Notas y Pausa pasan axe con la barrita, ${when}`, async ({ page }) => {
+      await setup(page);
+      await page.clock.setFixedTime(new Date(iso));
+      await enterAsElla(page, '/radio');
+      await page.getByRole('button', { name: 'Reproducir' }).click();
+      await expectAdvancing(page, 'e2.wav');
+      if (when === 'de noche') await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+      await goTo(page, 'Notas');
+      await expect(mini(page)).toBeVisible();
+      await expectNoA11yViolations(page);
+      await goTo(page, 'Pausa');
+      await mini(page).getByRole('button', { name: 'Pausar' }).click();
+      await expect(mini(page).getByRole('button', { name: 'Cerrar el reproductor' })).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+  }
+});
+
+test.describe('direcciones firmadas vencidas', () => {
+  test('al retomar a las 7 horas pide la lista una vez y sigue desde el mismo segundo', async ({ page }) => {
+    let expired = false;
+    const calls = await setup(page, { rejects: (url) => expired && url.endsWith('token=1') });
+    await enterAsElla(page, '/radio');
+    await page.getByRole('button', { name: 'Reproducir' }).click();
+    await page.getByRole('button', { name: 'Adelantar 15 segundos' }).click();
+    await expectAdvancing(page, 'e2.wav');
+    await goTo(page, 'Notas');
+    await mini(page).getByRole('button', { name: 'Pausar' }).click();
+    const [{ time }] = await audios(page);
+    expired = true;
+    const before = calls.episodes;
+    await page.clock.setFixedTime(new Date('2026-12-16T22:00:00Z'));
+    await mini(page).getByRole('button', { name: 'Seguir escuchando' }).click();
+    await expect.poll(async () => (await sounding(page)).map((a) => a.src)).toEqual([expect.not.stringMatching(/token=1$/)]);
+    await expectAdvancing(page, 'e2.wav');
+    expect((await sounding(page))[0].time).toBeGreaterThanOrEqual(time);
+    expect((await sounding(page))[0].time).toBeLessThan(time + 10);
+    expect(calls.episodes).toBe(before + 1);
+  });
+
+  test('si la siguiente canción tiene la dirección vencida, la renueva y sigue sola', async ({ page }) => {
+    const calls = await setup(page, { songSeconds: 'short', rejects: (url) => url.endsWith('s2.wav?token=1') });
+    await enterAsElla(page, '/radio');
+    await page.getByRole('button', { name: 'Escuchar Primera' }).click();
+    await goTo(page, 'Notas');
+    await expect.poll(async () => (await sounding(page)).map((a) => a.src)).toEqual([expect.stringContaining('s2.wav?token=2')]);
+    await expect(mini(page)).toContainText('Segunda');
+    expect(calls.songs).toBe(2);
+  });
+
+  test('si Storage rechaza todo, pide la lista una sola vez, avisa y pasa axe', async ({ page }) => {
+    const calls = await setup(page, { rejects: () => true });
+    await enterAsElla(page, '/radio');
+    await expect(page.getByRole('button', { name: 'Escuchar Primera' })).toBeVisible();
+    const before = calls.songs;
+    await page.getByRole('button', { name: 'Escuchar Primera' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'No pudimos seguir con el audio' })).toBeVisible();
+    await expectNoA11yViolations(page);
+    await goTo(page, 'Pausa');
+    await expect(mini(page)).toContainText('No pudimos seguir con el audio');
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const last = (await page.getByRole('button', { name: 'Rescate de 1 minuto' }).boundingBox())!;
+    expect(last.y + last.height).toBeLessThanOrEqual((await mini(page).boundingBox())!.y);
+    expect((await mini(page).boundingBox())!.height).toBeLessThanOrEqual(128);
+    await expectNoA11yViolations(page);
+    // Un segundo más: si hubiera un bucle, seguiría pidiendo.
+    await page.waitForTimeout(1000);
+    expect(calls.songs).toBe(before + 1);
+  });
+});
+
+test('/fede y /sin-acceso no llevan reproductor', async ({ page, context, baseURL }) => {
+  await page.goto('/sin-acceso');
+  await expect(page.getByRole('heading', { name: 'Esta radio es privada' })).toBeVisible();
+  await expect(page.locator('audio')).toHaveCount(0);
+  await loginAsFede(context, baseURL!);
+  await page.route('**/api/fede/**', (r) => r.fulfill({ json: { notes: [], songs: [], topics: [], recommendations: [] } }));
+  await page.goto('/fede');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.locator('audio')).toHaveCount(0);
 });
