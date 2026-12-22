@@ -83,6 +83,19 @@ describe('link de invitación (?key=)', () => {
   });
 });
 
+describe('el redirect de ?key= no sale de la app', () => {
+  // El Location puede llegar al navegador sin el origen: una ruta que empieza con dos barras sería otro sitio.
+  it.each(['//otro.example/', '///otro.example/', '/\\otro.example/', '/.//otro.example/', '/%5Cotro.example/', '//otro.example//a'])(
+    '%s',
+    async (path) => {
+      const res = await visit(`${path}?key=x`);
+      const { pathname } = new URL(res.headers.get('location') ?? '');
+      expect(new URL(pathname, 'https://app.example').host).toBe('app.example');
+      expect(pathname).not.toMatch(/[\\/]{2}/);
+    },
+  );
+});
+
 describe('servidor mal configurado', () => {
   const bad: [name: string, value: string][] = [
     ['COOKIE_SECRET', ''],

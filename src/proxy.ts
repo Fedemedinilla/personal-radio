@@ -36,6 +36,8 @@ export async function proxy(request: NextRequest) {
   if (key !== null) {
     const clean = url.clone();
     clean.searchParams.delete('key');
+    // Una ruta que empieza con dos barras, sin el origen adelante, es otro sitio.
+    clean.pathname = clean.pathname.replace(/[\\/]{2,}/g, '/');
     const response = NextResponse.redirect(clean, 303);
     response.headers.set('Referrer-Policy', 'no-referrer');
     response.headers.set('Cache-Control', 'no-store');
