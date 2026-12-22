@@ -8,7 +8,7 @@ La prueba necesita la app publicada. Sin deploy no hay nada que abrir en el tel�
 
 - [ ] Hay un deploy de producción en Vercel. `gh api repos/Fedemedinilla/personal-radio/deployments` devuelve al menos uno.
 - [ ] Las 5 claves están cargadas en Vercel, y la app no responde 503 (`src/proxy.ts:22-24`).
-- [ ] Las dos migraciones están aplicadas, en orden: `20261215000000_dia1_schema.sql` y después `20261216000000_para_fede.sql`. Sin la segunda, `GET /api/notes` falla porque filtra por `recipient`.
+- [x] Las seis migraciones están aplicadas en la base real (22/12/2026, `docs/traspaso/ACTUAL.md`).
 - [ ] El iPhone tiene iOS 16.4 o posterior (`SPEC.md:7`). Anotá la versión: ______
 - [ ] Usá una nota de prueba que puedas borrar. No saques capturas del link de invitación, porque lleva el token.
 
