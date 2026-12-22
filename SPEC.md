@@ -20,8 +20,8 @@ El repo es **público**. Por eso ningún archivo lleva el nombre de la destinata
 - **D5 · Next.js en Vercel y Supabase.** Postgres más los buckets privados `episodes-audio` y `songs-audio`. Vercel publica desde GitHub. Supabase y Vercel están bloqueados en las sesiones de Claude: la base se arma con migraciones en `supabase/migrations/`, y nadie aplica nada a la base real sin el pedido de Federico.
 - **D6 · Acceso sin fricción.**
   - `/` entra con un link de invitación (`?key=...`). El token se guarda en una cookie `HttpOnly` de 365 días y **se borra de la dirección** con un redirect apenas se guarda.
-  - `/fede` pide un PIN de 4 dígitos, **con límite de intentos** (por ejemplo, 5 por hora y por IP, guardado en la base).
-- **D7 · El calendario es opcional y arranca apagado.** Su Google Calendar es de trabajo, y la radio no habla del trabajo. En `/fede` hay un interruptor «Usar calendario». Si algún día se prende, lee solo el calendario que figure en `settings` (uno personal, nunca el del trabajo).
+  - `/fede` pide un PIN de 4 dígitos, **con límite de intentos** (por ejemplo, 5 por hora y por IP, guardado en la base). En un navegador nuevo se abre antes el link de invitación: sin esa cookie, el PIN no se prueba.
+- **D7 · El calendario es opcional y arranca apagado.** En `/fede` hay un interruptor «Usar calendario». Si algún día se prende, lee solo el calendario que figure en `settings` (uno personal).
 - **D8 · Primero el MVP** (ver §6).
 - **D9 · Bienestar liviano, sin obligaciones.** Solo entran funciones que caben en el tablero o en la radio, o que no le piden nada a ella. No hay rachas, ni contadores que se reinician, ni avisos que ella no pidió. Ningún texto promete efectos clínicos.
 - **D10 · Nada íntimo en la base.** Federico puede leer toda la base con la service role, así que la app no guarda su ánimo, diarios emocionales ni registros de bienestar. Si algún día hace falta algo así, se queda solo en el teléfono.
@@ -167,7 +167,7 @@ Por etapas. Cada etapa cierra con `npm run build` y `npx tsc --noEmit` en verde,
 ### Afuera, por ahora
 
 - **Medidor emocional, bitácora de destellos y registro de logros:** son datos íntimos que Federico podría leer (D10) y hábitos diarios (D9).
-- **Coaching de pareja en `/fede`:** recordatorios de cómo responder.
+- **Recordatorios para Federico en `/fede`.**
 - **Umbrales oficiales de ola de calor del SMN:** con sensación térmica y UV alcanza.
 - **Rutas y lugares del barrio en el código:** el repo es público. Los lugares entran como recomendaciones desde `/fede`.
 
