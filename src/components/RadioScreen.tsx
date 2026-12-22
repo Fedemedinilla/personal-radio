@@ -2,25 +2,17 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { episodeDateLabel } from '@/lib/radio';
+import { isEngaged } from '@/lib/player';
+import { fetchEpisodes, NoAccessError, type EpisodeItem } from '@/lib/radio-client';
 import { summaryBlocks } from '@/lib/summary';
-import type { EpisodeView } from '@/lib/types';
 import { IconRadio } from './icons';
 import { FernFrond, SeedSprout } from './illustrations';
 import { LeafLight } from './LeafLight';
+import { usePlayer, usePlayerState } from './PlayerProvider';
 import { RadioPlayer } from './RadioPlayer';
 import { RadioSongs } from './RadioSongs';
 
-type Load = { state: 'loading' } | { state: 'error' } | { state: 'ready'; episodes: EpisodeView[] };
-
-async function fetchEpisodes(): Promise<EpisodeView[]> {
-  const res = await fetch('/api/episodes', { cache: 'no-store' });
-  if (res.status === 401) {
-    window.location.reload();
-    throw new Error('Sin acceso');
-  }
-  if (!res.ok) throw new Error('No se pudieron traer los episodios');
-  return ((await res.json()) as { episodes: EpisodeView[] }).episodes;
-}
+type Load = { state: 'loading' } | { state: 'error' } | { state: 'ready'; episodes: EpisodeItem[] };
 
 function Summary({ md }: { md: string }) {
   const blocks = summaryBlocks(md);
@@ -46,33 +38,58 @@ function Summary({ md }: { md: string }) {
 }
 
 export function RadioScreen() {
+  const player = usePlayer();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
-  const [selected, setSelected] = useState(0);
+  const loaded = usePlayerState((s) => (s.track?.kind === 'episode' ? s.track : null));
+  // El que eligió de la lista, y el que estaba a medio escuchar al llegar a Radio: ese manda, aunque haya
+  // otro más nuevo. Si cerró la barrita ya no quería seguirlo.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [followedId, setFollowedId] = useState<string | null>(null);
 
-  const refresh = useCallback(() => {
-    setLoad({ state: 'loading' });
-    fetchEpisodes().then(
-      (episodes) => {
-        setSelected(0);
-        setLoad({ state: 'ready', episodes });
-      },
-      () => setLoad({ state: 'error' }),
-    );
+  const receive = useCallback(
+    (episodes: EpisodeItem[]) => {
+      const state = player.getState();
+      setFollowedId(state.track?.kind === 'episode' && isEngaged(state) && !state.dismissed ? state.track.id : null);
+      setLoad({ state: 'ready', episodes });
+    },
+    [player],
+  );
+  const failed = useCallback((err: unknown) => {
+    if (err instanceof NoAccessError) window.location.reload();
+    // Al volver a Radio sin conexión queda la lista que ya estaba, con sus mandos.
+    setLoad((prev) => (prev.state === 'ready' ? prev : { state: 'error' }));
   }, []);
 
+  const refresh = () => {
+    setLoad({ state: 'loading' });
+    fetchEpisodes().then(receive, failed);
+  };
+
+  // Next conserva la pantalla al cambiar de pestaña y vuelve a correr esto al regresar.
   useEffect(() => {
     let alive = true;
     fetchEpisodes().then(
-      (episodes) => alive && setLoad({ state: 'ready', episodes }),
-      () => alive && setLoad({ state: 'error' }),
+      (episodes) => alive && receive(episodes),
+      (err: unknown) => alive && failed(err),
     );
     return () => {
       alive = false;
     };
-  }, []);
+  }, [receive, failed]);
 
   const episodes = load.state === 'ready' ? load.episodes : [];
-  const current = episodes[selected];
+  const shown = episodes.find((e) => e.view.id === followedId) ?? episodes.find((e) => e.view.id === selectedId) ?? episodes[0];
+  const current = shown?.view;
+  // Si esta vez Storage no lo firmó pero ya está cargado, conserva sus mandos.
+  const track = shown?.track ?? (loaded && loaded.id === current?.id ? loaded : null);
+
+  const select = ({ view, track }: EpisodeItem) => {
+    setSelectedId(view.id);
+    setFollowedId(null);
+    if (track) player.selectEpisode(track);
+    else if (player.getState().track?.kind === 'episode') player.pause();
+    window.scrollTo({ top: 0 });
+  };
 
   return (
     <main className="safe-area with-tabs relative mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6">
@@ -118,8 +135,8 @@ export function RadioScreen() {
               <p className="text-[13px] text-muted">{episodeDateLabel(current.publish_date)}</p>
               <h2 className="text-lg font-semibold">{current.title}</h2>
             </div>
-            {current.audio_url ? (
-              <RadioPlayer key={current.id} episode={{ ...current, audio_url: current.audio_url }} />
+            {track ? (
+              <RadioPlayer key={current.id} track={track} />
             ) : (
               <p className="text-muted">Este episodio salió solo escrito.</p>
             )}
@@ -134,23 +151,21 @@ export function RadioScreen() {
         <section className="flex flex-col gap-2">
           <h2 className="font-semibold">Episodios anteriores</h2>
           <ul className="flex flex-col gap-2">
-            {episodes.map((e, i) =>
-              i === selected ? null : (
+            {episodes.map((item) => {
+              const e = item.view;
+              return e.id === current?.id ? null : (
                 <li key={e.id}>
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelected(i);
-                      window.scrollTo({ top: 0 });
-                    }}
+                    onClick={() => select(item)}
                     className="flex min-h-11 w-full flex-col rounded-2xl bg-paper/80 px-4 py-2 text-left active:bg-fern"
                   >
                     <span className="text-[13px] text-muted">{episodeDateLabel(e.publish_date)}</span>
                     <span className="font-semibold">{e.title}</span>
                   </button>
                 </li>
-              ),
-            )}
+              );
+            })}
           </ul>
         </section>
       )}

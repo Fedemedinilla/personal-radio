@@ -13,13 +13,13 @@ const ICONS: Record<TabId, ComponentType<{ size?: number; className?: string }>>
   pausa: IconPause,
 };
 
-/** Barra fija abajo con las tres pestañas, por encima del safe area del iPhone. */
+/** Las tres pestañas, por encima del safe area del iPhone. El layout la fija abajo. */
 export function TabBar() {
   const active = tabForPath(usePathname())?.id;
   return (
     <nav
       aria-label="Secciones"
-      className="tab-bar fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-paper/95 backdrop-blur"
+      className="tab-bar border-t border-ink/10 bg-paper/95 backdrop-blur"
     >
       <ul className="mx-auto flex max-w-md justify-around px-2 pt-1.5">
         {TABS.map((tab) => {

@@ -203,9 +203,21 @@ select {
   }
 }
 
-/* Con la barra de pestañas abajo, el contenido deja lugar para ella y el safe area. */
+/* Con la barra de pestañas abajo, el contenido deja lugar para ella, para la barrita del
+   reproductor cuando está (MiniPlayer) y para el safe area. */
+html:has(.mini-player) {
+  --mini-player-space: 4rem;
+}
+/* Con el aviso de error la barrita es más alta. */
+html:has(.mini-player [role='alert']) {
+  --mini-player-space: 8rem;
+}
 .safe-area.with-tabs {
-  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(5rem + var(--mini-player-space, 0rem) + env(safe-area-inset-bottom));
+}
+/* Con teclado o control por botón, lo que recibe el foco queda arriba de lo fijo (WCAG 2.4.11). */
+html:has(.tab-bar) {
+  scroll-padding-bottom: calc(5rem + var(--mini-player-space, 0rem) + env(safe-area-inset-bottom));
 }
 .tab-bar {
   padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
