@@ -464,8 +464,8 @@ describe('errores que cortan el episodio', () => {
   const LEAK = 'Comprar hilo verde';
 
   /** La misma base, con una operación que falla y un mensaje que cita una nota. */
-  function failingDb(client: SupabaseClient, table: string, op: string, code: string, status: number): SupabaseClient {
-    const res = { data: null, error: { message: `valor inválido: «${LEAK}»`, code }, status };
+  function failingDb(client: SupabaseClient, table: string, op: string, code: string, status: number, message = `valor inválido: «${LEAK}»`): SupabaseClient {
+    const res = { data: null, error: { message, code }, status };
     const chain: unknown = new Proxy({}, {
       get: (_t, key) => (key === 'then' ? (ok: (v: unknown) => unknown) => Promise.resolve(res).then(ok) : () => chain),
     });
@@ -492,6 +492,38 @@ describe('errores que cortan el episodio', () => {
       expect(describeError(err)).toMatch(expected);
     });
   }
+
+  // Las lecturas de las fuentes no cortan, pero dejan una línea en el mismo log.
+  const reads: [string, string, string][] = [
+    ['notas', 'notes', 'sorpresa'],
+    ['tema', 'topics', 'tema'],
+    ['recomendación', 'recommendations', 'recomendación'],
+    ['contexto', 'settings', 'contexto'],
+  ];
+  for (const [name, table, alsoName] of reads) {
+    it(`si falla la lectura de ${name}, el log lo dice sin el texto de Supabase`, async () => {
+      const bodies: [string, string][] = [
+        [`<html>\n<title>502 Bad Gateway</title>\n(${LEAK}); el bloque se saltea\n${LEAK}</html>`, ' (Bad Gateway)'],
+        ['TypeError: fetch failed', ' (fetch failed)'],
+        [LEAK, ''],
+      ];
+      for (const [message, cause] of bodies) {
+        await db.exec('truncate public.episodes cascade;');
+        const { deps: d, lines } = deps([payload()]);
+        const result = await runEpisode({ ...d, db: failingDb(d.db, table, 'select', '', 502, message) }, { date: DATE });
+        expect(result.status).toBe('published');
+        for (const n of [name, alsoName]) expect(lines).toContain(`  ${n}: falló${cause}; el bloque se saltea`);
+        expect(lines.join('\n')).not.toMatch(/Comprar hilo verde|<html>/);
+      }
+    });
+  }
+
+  it('las causas de texto fijo de Storage y ffmpeg quedan en el log', () => {
+    const causes = ['HTTP 502 error', 'Invalid Compact JWS', 'jwt expired', 'signature verification failed', 'Bad Gateway', 'Service Unavailable', 'Gateway Timeout', 'Unknown encoder', 'No space left on device'];
+    for (const cause of causes) {
+      expect(describeError(new Error(`[audio] no se pudo subir x.mp3: ${LEAK} ${cause} ${LEAK}`))).toBe(`[audio] no se pudo subir x.mp3 (${cause})`);
+    }
+  });
 
   it('sin conexión con Supabase, lo dice', async () => {
     const { deps: d } = deps([]);

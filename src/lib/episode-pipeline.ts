@@ -13,7 +13,7 @@ import { VoiceError } from './voice';
 // - Antes de gastar, mira si ya hay episodio para la fecha. El tope lo pone el gateway.
 // - Voz, mezcla y subida (pasos 3 y 4) son piezas inyectadas. Si falta una o falla, el episodio
 //   sale igual, sin audio (CLAUDE.md, regla 4): el guion ya está pago y la app lo muestra escrito.
-// - De un error, al log solo va lo que devuelve describeError.
+// - De un error, al log solo va lo que devuelve describeError; las fuentes pasan por sourcesLog.
 export const EPISODE_TASK = 'episode-script';
 export const EPISODE_MAX_TOKENS = 8000;
 
@@ -50,8 +50,14 @@ export type EpisodeResult =
   | { status: 'published'; date: string; episodeId: string; attempts: number; words: number; audio: boolean };
 
 /** Las causas de texto fijo que sirven para diagnosticar. Lo demás de un mensaje ajeno no se escribe. */
-const KNOWN_CAUSE =
-  /fetch failed|ENOENT|Invalid data found when processing input|The object exceeded the maximum allowed size|Bucket not found|row-level security/;
+const KNOWN_CAUSE = new RegExp(
+  [
+    'fetch failed|HTTP \\d{3} error|Bad Gateway|Service Unavailable|Gateway Time-?out',
+    'Invalid Compact JWS|jwt expired|signature verification failed|row-level security',
+    'The object exceeded the maximum allowed size|Bucket not found',
+    'ENOENT|Invalid data found when processing input|Unknown encoder|No space left on device',
+  ].join('|'),
+);
 
 /**
  * Un error, para el log público: paso, código y estado, nunca el texto de un servicio externo, que
@@ -75,6 +81,19 @@ export function describeError(err: unknown): string {
   const code = own.startsWith('[ledger]') ? /^: ((?=[A-Z]*\d)[0-9A-Z]{5}|PGRST\d+) /.exec(rest)?.[1] : undefined;
   const cause = code ?? KNOWN_CAUSE.exec(rest)?.[0];
   return `${own}${cause ? ` (${cause})` : ''}`;
+}
+
+/**
+ * El log de las fuentes. soft() (src/lib/episode-sources.ts) escribe el mensaje crudo del error, que
+ * puede ser una página entera o citar una fila: acá queda la fuente y, si se reconoce, la causa.
+ */
+function sourcesLog(log: (line: string) => void): (line: string) => void {
+  return (line) => {
+    const failed = /^( {2}[^:(]+: falló) \(/.exec(line);
+    if (!failed) return log(line);
+    const cause = KNOWN_CAUSE.exec(line.slice(failed[0].length))?.[0];
+    log(`${failed[1]}${cause ? ` (${cause})` : ''}; el bloque se saltea`);
+  };
 }
 
 /** Lo que se cuenta de una falla de Supabase: el mensaje puede citar la fila o traer una página entera. */
@@ -234,7 +253,7 @@ export async function runEpisode(deps: EpisodeDeps, opts: EpisodeOptions): Promi
   }
 
   deps.log('[1/5] Fetching sources...');
-  const sources = await fetchSources(deps, date);
+  const sources = await fetchSources({ ...deps, log: sourcesLog(deps.log) }, date);
 
   deps.log('[2/5] Writing script...');
   const script = await writeScript(deps, sources);
