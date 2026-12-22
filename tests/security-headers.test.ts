@@ -29,3 +29,51 @@ describe('cabeceras de seguridad', () => {
     expect(nextConfig.poweredByHeader).toBe(false);
   });
 });
+
+/** La política partida en directivas: { 'media-src': ["'self'", ...] }. */
+async function cspFor(env: 'production' | 'development') {
+  const value = (await headersFor(env))['Content-Security-Policy'] ?? '';
+  return Object.fromEntries(
+    value.split('; ').map((directive) => {
+      const [name, ...sources] = directive.split(' ');
+      return [name, sources];
+    }),
+  );
+}
+
+describe('Content-Security-Policy', () => {
+  it('en producción, la política exacta', async () => {
+    expect(await cspFor('production')).toEqual({
+      'default-src': ["'self'"],
+      'script-src': ["'self'", "'unsafe-inline'"],
+      'style-src': ["'self'", "'unsafe-inline'"],
+      'img-src': ["'self'", 'data:', 'blob:'],
+      'font-src': ["'self'"],
+      'media-src': ["'self'", 'blob:', 'https://*.supabase.co'],
+      'connect-src': ["'self'", 'https://*.supabase.co'],
+      'manifest-src': ["'self'"],
+      'worker-src': ["'self'"],
+      'frame-src': ["'none'"],
+      'object-src': ["'none'"],
+      'base-uri': ["'none'"],
+      'form-action': ["'self'"],
+      'frame-ancestors': ["'none'"],
+    });
+  });
+
+  it('se aplica y no fuerza https: rompería localhost en Safari', async () => {
+    const headers = await headersFor('production');
+    expect(headers).toHaveProperty('Content-Security-Policy');
+    expect(headers).not.toHaveProperty('Content-Security-Policy-Report-Only');
+    expect(headers['Content-Security-Policy']).not.toContain('upgrade-insecure-requests');
+  });
+
+  it('next dev suma solo unsafe-eval (React) y ws (recarga en caliente)', async () => {
+    const prod = await cspFor('production');
+    expect(await cspFor('development')).toEqual({
+      ...prod,
+      'script-src': ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+      'connect-src': ["'self'", 'https://*.supabase.co', 'ws:'],
+    });
+  });
+});
