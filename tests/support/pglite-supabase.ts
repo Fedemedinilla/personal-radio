@@ -11,7 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 // Como PostgREST, devuelve numeric como número y timestamptz como texto ISO.
 //
 // Cubre: select con eq, neq, in, is, lte, order, limit, maybeSingle y single; insert, update y
-// upsert (con ignoreDuplicates o con merge), con select y single; rpc; abortSignal.
+// upsert (con ignoreDuplicates o con merge), con select y single; delete con filtros; rpc; abortSignal.
 
 const MIGRATIONS = new URL('../../supabase/migrations/', import.meta.url);
 
@@ -76,6 +76,7 @@ type Kind =
   | { op: 'insert'; rows: Record<string, unknown>[] }
   | { op: 'update'; values: Record<string, unknown> }
   | { op: 'upsert'; rows: Record<string, unknown>[]; onConflict: string; ignore: boolean }
+  | { op: 'delete' }
   | { op: 'rpc'; fn: string; args: Record<string, unknown> };
 
 class Query implements PromiseLike<Result> {
@@ -174,6 +175,8 @@ class Query implements PromiseLike<Result> {
         // Las condiciones ya se numeraron antes: se arman de nuevo con los sets primero.
         return `update ${t} set ${sets.join(', ')}${where}${ret}`;
       }
+      case 'delete':
+        return `delete from ${t}${where}${ret}`;
       case 'rpc': {
         const names = Object.keys(k.args);
         return `select * from public.${ident(k.fn)}(${names.map((n) => `${ident(n)} => ${this.p(param(k.args[n]))}`).join(', ')})`;
@@ -183,7 +186,7 @@ class Query implements PromiseLike<Result> {
 
   private async exec(): Promise<Result> {
     if (this.signal?.aborted) return { data: null, error: { message: 'AbortError: aborted', code: '' } };
-    if (this.kind.op === 'update' && this.where.length === 0) {
+    if ((this.kind.op === 'update' || this.kind.op === 'delete') && this.where.length === 0) {
       return { data: null, error: { message: 'UPDATE requires a WHERE clause', code: '21000' } };
     }
     let sql: string;
@@ -232,6 +235,7 @@ export function supabaseOverPglite(db: PGlite): FakeSupabase {
         select: (columns = '*') => new Query(db, table, { op: 'select', columns }, calls),
         insert: (r: Record<string, unknown> | Record<string, unknown>[]) => new Query(db, table, { op: 'insert', rows: rows(r) }, calls),
         update: (values: Record<string, unknown>) => new Query(db, table, { op: 'update', values }, calls),
+        delete: () => new Query(db, table, { op: 'delete' }, calls),
         upsert: (r: Record<string, unknown> | Record<string, unknown>[], opts: { onConflict: string; ignoreDuplicates?: boolean }) =>
           new Query(db, table, { op: 'upsert', rows: rows(r), onConflict: opts.onConflict, ignore: opts.ignoreDuplicates ?? false }, calls),
       };

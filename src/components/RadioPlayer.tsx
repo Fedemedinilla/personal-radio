@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { pauseOthers } from '@/lib/playlist';
 import { clampSeek, episodeDateLabel, formatTime, nextSpeed, SEEK_STEP_SEC } from '@/lib/radio';
 import type { EpisodeView } from '@/lib/types';
 import { IconPauseBars, IconPlay, IconSkip } from './icons';
@@ -41,7 +42,9 @@ export function RadioPlayer({ episode }: { episode: Playable }) {
     setRate(next);
   };
 
-  // Media Session: título, «Radio» y los controles de la pantalla bloqueada.
+  // Media Session: título, «Radio» y los controles de la pantalla bloqueada. Se vuelve a tomar en
+  // cada play, porque «Tus canciones» también la usa.
+  const [claims, setClaims] = useState(0);
   useEffect(() => {
     if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
     const session = navigator.mediaSession;
@@ -70,7 +73,7 @@ export function RadioPlayer({ episode }: { episode: Playable }) {
         }
       }
     };
-  }, [episode.title, episode.publish_date]);
+  }, [episode.title, episode.publish_date, claims]);
 
   const total = duration > 0 ? duration : 0;
   const button = 'flex size-12 items-center justify-center rounded-full text-leaf-deep active:bg-fern';
@@ -81,7 +84,11 @@ export function RadioPlayer({ episode }: { episode: Playable }) {
         ref={audioRef}
         src={episode.audio_url}
         preload="metadata"
-        onPlay={() => setPlaying(true)}
+        onPlay={(e) => {
+          pauseOthers(e.currentTarget);
+          setClaims((n) => n + 1);
+          setPlaying(true);
+        }}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}

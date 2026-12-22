@@ -66,6 +66,10 @@ Cada paso salió en su propio PR, con su test en rojo primero, y el mapa del roa
     - En los primeros 40.000 caracteres del RSS de Infobae no hay términos de reuso; el resto no se leyó [SIN VERIFICAR].
     - Lo más leído de Wikipedia (`mostread`) responde, pero son tendencias y no noticias, mezcladas con política y crímenes.
     - Se retoma si aparece una fuente de noticias que permita este uso.
+18. **Tus canciones** (radio-8, Federico, 22/12): las canciones que Federico hizo con Suno van en una playlist en Radio, debajo del episodio. Nunca pasan por el repo ni por el chat: él las baja en MP3 y las sube desde `/fede`.
+    - Tabla `songs` con RLS forzado sin políticas y bucket privado `songs-audio`, solo `audio/mpeg` y hasta 20 MB (`supabase/migrations/20261222000000_songs.sql`).
+    - La subida no pasa por Vercel, que corta los pedidos en 4,5 MB. El servidor crea la canción pendiente y firma una dirección de subida (`src/lib/songs.ts`, `createSongUpload`). El navegador sube el MP3 y después se confirma; la ruta revisa que el archivo esté (`markSongReady`). Ella ve solo las listas (`listReadySongs`, `GET /api/songs`).
+    - Los títulos no se escriben en ningún log.
 
 ## Etapa 2: decisiones y avance (18 y 19/12)
 
@@ -179,12 +183,13 @@ Lo hace Federico:
    - Listo cuando `gh api repos/Fedemedinilla/personal-radio/deployments` devuelve al menos un deploy de producción.
 3. **Cargar las 5 claves en Vercel:** `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_ACCESS_TOKEN` (32 caracteres o más), `ADMIN_PIN` (4 dígitos) y `COOKIE_SECRET`.
    - Listo cuando la app publicada no responde 503 y `/?key=…` deja entrar.
-4. **Aplicar las cinco migraciones** a la base real, en este orden y antes del primer deploy, en una sesión dedicada y con su pedido explícito:
+4. **Aplicar las seis migraciones** a la base real, en este orden y antes del primer deploy, en una sesión dedicada y con su pedido explícito:
    1. `supabase/migrations/20261215000000_dia1_schema.sql`;
    2. `supabase/migrations/20261216000000_para_fede.sql`. Sin esta, `GET /api/notes` falla porque filtra por `recipient`;
    3. `supabase/migrations/20261218000000_llm_ledger.sql`, el registro de gasto con los topes;
    4. `supabase/migrations/20261219000000_episodes_audio_bucket.sql`, el bucket privado del audio;
-   5. `supabase/migrations/20261219000100_episodes_audio_path.sql`, el paso de `audio_url` a `audio_path`.
+   5. `supabase/migrations/20261219000100_episodes_audio_path.sql`, el paso de `audio_url` a `audio_path`;
+   6. `supabase/migrations/20261222000000_songs.sql`, la tabla y el bucket de «Tus canciones» (radio-8). Sin esta, Radio no muestra canciones y la subida de `/fede` falla; el episodio anda igual.
    - Listo cuando `/fede` muestra el buzón, `GET /api/notes` responde 200 y `GET /api/episodes` responde 200.
 5. **Prueba en un iPhone real** (diseno-6), siguiendo `docs/prueba-iphone.md`: instalar desde Safari, Pausa con la pantalla encendida, modo noche después de las 21, y «Reducir movimiento» activado.
    - Listo cuando cada punto de «Afirmaciones sin verificar» queda confirmado o con su arreglo.
@@ -203,10 +208,11 @@ Lo hace la próxima sesión, con el plan aprobado por Federico (un PR por paso, 
 8. **radio-5, dato curioso desde Wikipedia.** Mergeado (#29, 2efba12): `src/lib/wikipedia.ts`, con el tema de `topics` o uno de `GENERIC_TOPICS`. Sin artículo, el bloque se saltea. `PROMPT_VERSION` es `episode@2`.
 9. **radio-6, efemérides desde Wikipedia.** Mergeado (#30, 3592484): `src/lib/onthisday.ts`, con un filtro de hechos pesados que mira también las páginas enteras. Hasta cinco hechos y `PROMPT_VERSION` `episode@3`.
 10. **radio-7, noticias livianas: descartado por ahora** (decisión 17). No lleva código.
+11. **radio-8, Tus canciones** (decisión 18): en PR. Cuando esté la migración 6 en la base, Federico baja cada canción de Suno en MP3 y la sube desde `/fede`. Listo cuando una canción subida suena en Radio desde el iPhone.
 
 Lo hace una sesión, solo si Federico lo pide:
 
-11. **Web Push** (después-2) y el cron automático (después-1).
+12. **Web Push** (después-2) y el cron automático (después-1).
 
 ## Riesgos y dudas abiertas
 
@@ -218,6 +224,7 @@ Lo hace una sesión, solo si Federico lo pide:
 - [SIN VERIFICAR] Si iOS pasa la cookie de Safari a la app instalada. Si no la pasa, entra `/sin-acceso`.
 - [SIN VERIFICAR] El Wake Lock de Pausa en un iPhone real. Solo se probó una versión simulada.
 - [SIN VERIFICAR] Los nombres del menú de Safari en español: «Compartir» y «Agregar a inicio».
+- [SIN VERIFICAR] Que la subida firmada de Storage acepte el PUT del navegador sin la cabecera `apikey`. Los tests usan un Storage falso (`tests/songs.test.ts`, `e2e/songs.spec.ts`); se confirma con la primera canción real.
 - [SIN VERIFICAR] La forma de las respuestas guardadas de Open-Meteo (`tests/fixtures/open-meteo/`): las armé a mano. Hay que compararlas con una llamada real antes del pipeline.
 
 ## Mapa del roadmap
