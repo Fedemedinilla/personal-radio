@@ -1,10 +1,12 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { PGlite } from '@electric-sql/pglite';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { CapError, createClaudeClient, createGateway, systemClock } from '@fedemedinilla/claude-gateway';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { nextEpisodeDate } from '@/lib/episode-date';
 import { PROMPT_VERSION, buildEpisodePrompt } from '@/lib/episode-prompt';
-import { runEpisode } from '@/lib/episode-pipeline';
+import { describeError, runEpisode } from '@/lib/episode-pipeline';
 import { createLedgerStores } from '@/lib/ledger';
 import type { EpisodeSources, OnThisDayEvent, ScriptPayload, WeatherDay, WikiArticle } from '@/lib/types';
 import { VoiceError } from '@/lib/voice';
@@ -398,6 +400,65 @@ describe('runEpisode', () => {
     const { deps: d } = deps([payload()]);
     expect(await runEpisode(d, {})).toMatchObject({ status: 'published', date: '2027-01-18' });
   });
+});
+
+// --- Errores que cortan: el mensaje final va al log público ---------------------------------------
+
+describe('errores que cortan el episodio', () => {
+  const LEAK = 'Comprar hilo verde';
+
+  /** La misma base, con una operación que falla y un mensaje que cita una nota. */
+  function failingDb(client: SupabaseClient, table: string, op: string, code: string, status: number): SupabaseClient {
+    const res = { data: null, error: { message: `valor inválido: «${LEAK}»`, code }, status };
+    const chain: unknown = new Proxy({}, {
+      get: (_t, key) => (key === 'then' ? (ok: (v: unknown) => unknown) => Promise.resolve(res).then(ok) : () => chain),
+    });
+    const from = (name: string) => {
+      const real = client.from(name);
+      return name === table ? { ...real, [op]: () => chain } : real;
+    };
+    return { from, rpc: client.rpc.bind(client) } as unknown as SupabaseClient;
+  }
+
+  const cases: [string, string, string, RegExp][] = [
+    ['leer episodes', 'episodes', 'select', /no se pudo leer episodes \(22P02, HTTP 400\)/],
+    ['guardar el episodio', 'episodes', 'upsert', /no se pudo guardar el episodio \(22P02, HTTP 400\)/],
+    ['marcar las notas', 'notes', 'update', /no se pudo marcar notas \(22P02, HTTP 400\)/],
+  ];
+  for (const [name, table, op, expected] of cases) {
+    it(`si Supabase falla al ${name}, el error lleva el código y no el texto`, async () => {
+      await seedNotes();
+      const { deps: d } = deps([payload()]);
+      const err = await runEpisode({ ...d, db: failingDb(d.db, table, op, '22P02', 400) }, { date: DATE }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toMatch(expected);
+      expect((err as Error).message).not.toContain(LEAK);
+      expect(describeError(err)).toMatch(expected);
+    });
+  }
+
+  it('sin conexión con Supabase, lo dice', async () => {
+    const { deps: d } = deps([]);
+    await expect(runEpisode({ ...d, db: failingDb(d.db, 'episodes', 'select', '', 0) }, { date: DATE })).rejects.toThrow(
+      /no se pudo leer episodes \(sin conexión\)/,
+    );
+  });
+
+  it('del registro de gasto quedan la tabla y el código', () => {
+    expect(describeError(new Error(`[ledger] llm_usage: 23514 new row: ${LEAK}`))).toBe('[ledger] llm_usage (23514)');
+    expect(describeError(new Error('[ledger] llm_global_caps: TypeError: fetch failed'))).toBe('[ledger] llm_global_caps (fetch failed)');
+  });
+
+  it('del gateway quedan la clase, el código y los montos', () => {
+    expect(describeError(new CapError('cap_monthly_global', 1.5, 1))).toBe('CapError: Cap reached (cap_monthly_global): US$1.5 of US$1');
+  });
+
+  it('el script no repite el texto de un error', () => {
+    const out = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/build-episode.ts', LEAK], { encoding: 'utf8' });
+    expect(out.status).toBe(1);
+    expect(out.stderr).toMatch(/Argumento desconocido/);
+    expect(out.stderr).not.toContain(LEAK);
+  }, 30_000);
 });
 
 // --- Voz, mezcla y subida (pasos 3 y 4) ---------------------------------------------------------

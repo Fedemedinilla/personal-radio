@@ -8,7 +8,7 @@ import { createClaudeClient, createGateway, jsonLinesLog, systemClock } from '@f
 import { createClient } from '@supabase/supabase-js';
 import { buildAudioDeps } from '@/lib/episode-audio';
 import { EPISODE_TIMEZONE } from '@/lib/episode-date';
-import { runEpisode, type EpisodeOptions } from '@/lib/episode-pipeline';
+import { describeError, runEpisode, type EpisodeOptions } from '@/lib/episode-pipeline';
 import { createLedgerStores } from '@/lib/ledger';
 import { fetchOnThisDay } from '@/lib/onthisday';
 import { fetchWeather } from '@/lib/weather';
@@ -68,7 +68,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  // Solo el mensaje: un error de la API no lleva el prompt, pero un objeto entero podría.
-  console.error(err instanceof Error ? `${err.name}: ${err.message}` : 'Error desconocido');
+  // El log es público: describeError deja el paso, el código y el estado.
+  console.error(describeError(err));
   process.exitCode = 1;
 });

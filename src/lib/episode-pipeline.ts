@@ -70,13 +70,22 @@ export function describeError(err: unknown): string {
     return `${err.name}${place ? ` en ${place[0]}` : ''}`;
   }
   const [own = ''] = err.message.split(/: |\n/, 1);
-  const cause = KNOWN_CAUSE.exec(err.message.slice(own.length));
-  return `${own}${cause ? ` (${cause[0]})` : ''}`;
+  const rest = err.message.slice(own.length);
+  // El registro de gasto pone el código de Postgres delante del texto (src/lib/ledger.ts).
+  const code = own.startsWith('[ledger]') ? /^: ((?=[A-Z]*\d)[0-9A-Z]{5}|PGRST\d+) /.exec(rest)?.[1] : undefined;
+  const cause = code ?? KNOWN_CAUSE.exec(rest)?.[0];
+  return `${own}${cause ? ` (${cause})` : ''}`;
+}
+
+/** Lo que se cuenta de una falla de Supabase: el mensaje puede citar la fila o traer una página entera. */
+function dbDetail(code: string | undefined, status: number): string {
+  if (status === 0) return 'sin conexión';
+  return `${code && /^[0-9A-Z]{1,10}$/.test(code) ? code : 'sin código'}, HTTP ${status}`;
 }
 
 async function episodeExists(db: SupabaseClient, date: string): Promise<boolean> {
-  const { data, error } = await db.from('episodes').select('id').eq('publish_date', date).maybeSingle();
-  if (error) throw new Error(`[episodio] no se pudo leer episodes: ${error.message}`);
+  const { data, error, status } = await db.from('episodes').select('id').eq('publish_date', date).maybeSingle();
+  if (error) throw new Error(`[episodio] no se pudo leer episodes (${dbDetail(error.code, status)})`);
   return data !== null;
 }
 
@@ -170,7 +179,7 @@ async function publish(
   audio: PublishedAudio | null,
 ): Promise<string> {
   const { db } = deps;
-  const { data, error } = await db
+  const { data, error, status } = await db
     .from('episodes')
     .upsert(
       {
@@ -186,13 +195,13 @@ async function publish(
     )
     .select('id')
     .single();
-  if (error || !data) throw new Error(`[episodio] no se pudo guardar el episodio: ${error?.message ?? 'sin fila'}`);
+  if (error || !data) throw new Error(`[episodio] no se pudo guardar el episodio (${error ? dbDetail(error.code, status) : 'sin fila'})`);
   const episodeId = (data as { id: string }).id;
 
   // Recién con el episodio guardado se marcan las notas: si algo falló antes, siguen pendientes.
   const noteIds = [...sources.notes.map((n) => n.id), ...(sources.surprise ? [sources.surprise.id] : [])];
   const now = deps.now().toISOString();
-  const steps: [string, PromiseLike<{ error: { message: string } | null }> | null][] = [
+  const steps: [string, PromiseLike<{ error: { code: string } | null; status: number }> | null][] = [
     [
       'notas',
       noteIds.length > 0 ? db.from('notes').update({ status: 'included', episode_id: episodeId }).in('id', noteIds) : null,
@@ -207,8 +216,8 @@ async function publish(
   ];
   for (const [name, step] of steps) {
     if (!step) continue;
-    const { error: stepError } = await step;
-    if (stepError) throw new Error(`[episodio] el episodio quedó guardado, pero no se pudo marcar ${name}: ${stepError.message}`);
+    const { error: stepError, status: stepStatus } = await step;
+    if (stepError) throw new Error(`[episodio] el episodio quedó guardado, pero no se pudo marcar ${name} (${dbDetail(stepError.code, stepStatus)})`);
   }
   deps.log(`  episodio guardado; ${noteIds.length} notas marcadas como incluidas`);
   return episodeId;
