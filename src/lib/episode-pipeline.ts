@@ -1,17 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import { ResponseError, type Gateway } from '@fedemedinilla/claude-gateway';
+import { GatewayError, ResponseError, type Gateway } from '@fedemedinilla/claude-gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isEpisodeDate, nextEpisodeDate } from './episode-date';
 import { buildEpisodePrompt, PROMPT_VERSION, retryMessage } from './episode-prompt';
 import { fetchSources } from './episode-sources';
 import { dialogueWords, EPISODE_WORDS, lengthVerdict, scriptPayloadSchema } from './script';
 import type { EpisodeSources, OnThisDayEvent, ScriptPayload, WeatherDay, WikiArticle } from './types';
+import { VoiceError } from './voice';
 
 // El pipeline del episodio (SPEC §3 y D2). Corre la noche anterior en GitHub Actions.
 // - Nada personal va al log: el repo es público y los logs de Actions también. Solo cantidades.
 // - Antes de gastar, mira si ya hay episodio para la fecha. El tope lo pone el gateway.
 // - Voz, mezcla y subida (pasos 3 y 4) son piezas inyectadas. Si falta una o falla, el episodio
 //   sale igual, sin audio (CLAUDE.md, regla 4): el guion ya está pago y la app lo muestra escrito.
+// - De un error, al log solo va lo que devuelve describeError.
 export const EPISODE_TASK = 'episode-script';
 export const EPISODE_MAX_TOKENS = 8000;
 
@@ -46,6 +48,31 @@ export interface EpisodeOptions {
 export type EpisodeResult =
   | { status: 'skipped'; reason: 'exists'; date: string }
   | { status: 'published'; date: string; episodeId: string; attempts: number; words: number; audio: boolean };
+
+/** Las causas de texto fijo que sirven para diagnosticar. Lo demás de un mensaje ajeno no se escribe. */
+const KNOWN_CAUSE =
+  /fetch failed|ENOENT|Invalid data found when processing input|The object exceeded the maximum allowed size|Bucket not found|row-level security/;
+
+/**
+ * Un error, para el log público: paso, código y estado, nunca el texto de un servicio externo, que
+ * puede citar las notas o el guion. En los errores propios ese texto va después de «: ».
+ */
+export function describeError(err: unknown): string {
+  if (err instanceof VoiceError) {
+    return err.status === null ? err.message : `Gemini respondió ${err.status}${err.reason ? ` (${err.reason})` : ''}`;
+  }
+  // El gateway ya retiene el mensaje de la API: los suyos llevan códigos, montos y rutas.
+  if (err instanceof GatewayError) return `${err.name}: ${err.message}`;
+  if (!(err instanceof Error)) return 'error desconocido';
+  // Un SyntaxError o un TypeError pueden citar datos: quedan el nombre y el lugar del código.
+  if (err.name !== 'Error') {
+    const place = /[\w-]+\.ts:\d+/.exec(err.stack?.split('\n').filter((l) => /^\s+at /.test(l)).join('\n') ?? '');
+    return `${err.name}${place ? ` en ${place[0]}` : ''}`;
+  }
+  const [own = ''] = err.message.split(/: |\n/, 1);
+  const cause = KNOWN_CAUSE.exec(err.message.slice(own.length));
+  return `${own}${cause ? ` (${cause[0]})` : ''}`;
+}
 
 async function episodeExists(db: SupabaseClient, date: string): Promise<boolean> {
   const { data, error } = await db.from('episodes').select('id').eq('publish_date', date).maybeSingle();
@@ -131,7 +158,7 @@ async function makeAudio(deps: EpisodeDeps, date: string, script: ScriptPayload)
     log('  audio subido');
     return { path, durationSec: mixed.durationSec };
   } catch (err) {
-    log(`  falló la ${step}; el episodio sale sin audio (${err instanceof Error ? err.message : 'error'})`);
+    log(`  falló la ${step}; el episodio sale sin audio (${describeError(err)})`);
     return null;
   }
 }

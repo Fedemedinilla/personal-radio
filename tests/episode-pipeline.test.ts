@@ -7,6 +7,7 @@ import { PROMPT_VERSION, buildEpisodePrompt } from '@/lib/episode-prompt';
 import { runEpisode } from '@/lib/episode-pipeline';
 import { createLedgerStores } from '@/lib/ledger';
 import type { EpisodeSources, OnThisDayEvent, ScriptPayload, WeatherDay, WikiArticle } from '@/lib/types';
+import { VoiceError } from '@/lib/voice';
 import { parseForecast } from '@/lib/weather';
 import { openSupabaseDb, supabaseOverPglite } from './support/pglite-supabase';
 
@@ -451,6 +452,24 @@ describe('runEpisode con audio', () => {
       expect(lines.join('\n')).toMatch(/sin audio.*se cayó/);
       // El guion salió: las notas entran igual.
       expect(await statusOf('Comprar hilo verde')).toMatchObject({ status: 'included' });
+    });
+  }
+
+  // El log de Actions es público: de un servicio externo solo pasan el código y el estado.
+  const failing: [string, 'synthesize' | 'mix' | 'upload', Error, RegExp][] = [
+    ['Gemini', 'synthesize', new VoiceError('Gemini respondió 400: Invalid value: "Comprar hilo verde"', 400, 'INVALID_ARGUMENT'), /falló la voz.*Gemini respondió 400 \(INVALID_ARGUMENT\)/],
+    ['un JSON roto', 'synthesize', new SyntaxError('Unexpected token, "Comprar hilo verde" is not valid JSON'), /falló la voz.*SyntaxError/],
+    ['ffmpeg', 'mix', new Error('[mezcla] ffmpeg falló: title: Comprar hilo verde | Invalid data found when processing input'), /falló la mezcla.*ffmpeg falló.*Invalid data found when processing input/],
+    ['Storage', 'upload', new Error('[audio] no se pudo subir episodes/2027-01-18.mp3: Comprar hilo verde'), /falló la subida.*no se pudo subir episodes\/2027-01-18\.mp3/],
+  ];
+  for (const [name, step, error, expected] of failing) {
+    it(`una falla de ${name} deja el paso y el código en el log, no el texto que devolvió`, async () => {
+      const a = audio();
+      const { deps: d, lines } = deps([payload()]);
+      const broken = { ...a.deps, [step]: async () => { throw error; } };
+      expect(await runEpisode({ ...d, audio: broken }, { date: DATE })).toMatchObject({ status: 'published', audio: false });
+      expect(lines.join('\n')).toMatch(expected);
+      expect(lines.join('\n')).not.toContain('Comprar hilo verde');
     });
   }
 
