@@ -1,6 +1,7 @@
 import { FedeEpisodeButton } from '@/components/FedeEpisodeButton';
 import { FedeInbox } from '@/components/FedeInbox';
 import { RecommendationList, TopicList } from '@/components/FedeLists';
+import { FedeLogout } from '@/components/FedeLogout';
 import { FedeSongs } from '@/components/FedeSongs';
 
 export default function AdminHome() {
@@ -20,6 +21,7 @@ export default function AdminHome() {
           <li>los últimos episodios.</li>
         </ul>
       </section>
+      <FedeLogout />
     </main>
   );
 }

@@ -18,7 +18,7 @@ const fakeDb = {
 };
 vi.mock('@/lib/supabase', () => ({ supabaseAdmin: () => fakeDb }));
 
-const { POST } = await import('@/app/api/fede/login/route');
+const { DELETE, POST } = await import('@/app/api/fede/login/route');
 
 const SECRET = 'test-secret';
 const TOKEN = 'token-de-prueba-0123456789abcdef0';
@@ -117,5 +117,20 @@ describe('el aviso del 429', () => {
     const res = await login('4321');
     expect(res.status).toBe(429);
     expect(((await res.json()) as { error: string }).error).not.toMatch(/hora/i);
+  });
+});
+
+describe('DELETE /api/fede/login (cerrar sesión)', () => {
+  it('borra la cookie de admin con los mismos atributos y no toca la base', async () => {
+    const res = await DELETE();
+    expect(res.status).toBe(200);
+    const cookie = res.headers.get('set-cookie') ?? '';
+    expect(cookie).toContain('pr_admin=;');
+    expect(cookie).toContain('Max-Age=0');
+    expect(cookie).toContain('Path=/');
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie.toLowerCase()).toContain('samesite=strict');
+    expect(cookie).not.toContain('pr_access');
+    expect(attempts.size).toBe(0);
   });
 });
