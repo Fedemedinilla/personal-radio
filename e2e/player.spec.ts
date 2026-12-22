@@ -33,13 +33,19 @@ type Setup = {
   songSeconds?: 'short' | 'long';
   /** Direcciones que Storage rechaza, como hace con una firma vencida. */
   rejects?: (url: string) => boolean;
+  /** Salió un episodio más nuevo desde la visita anterior a Radio. */
+  hasNewer?: () => boolean;
+  /** Las canciones que devuelve la lista: Federico puede borrar una mientras suena. */
+  songIds?: () => string[];
+  /** Storage no firmó nada en este pedido: las direcciones llegan en null. */
+  unsigned?: () => boolean;
 };
 
 /**
  * Simula la API y Storage. Como en producción, cada pedido de la lista trae direcciones firmadas
  * nuevas (token=1, token=2…). Devuelve cuántas veces se pidió cada lista.
  */
-async function setup(page: Page, { songSeconds = 'long', rejects = () => false }: Setup = {}) {
+async function setup(page: Page, { songSeconds = 'long', rejects = () => false, hasNewer = () => false, songIds = () => ['s1', 's2'], unsigned = () => false }: Setup = {}) {
   const calls = { episodes: 0, songs: 0 };
   await page.addInitScript(() => {
     // Anota los mandos vigentes de la pantalla bloqueada, que el navegador no deja leer.
@@ -61,9 +67,11 @@ async function setup(page: Page, { songSeconds = 'long', rejects = () => false }
       daily_phrase: `Frase de ${title}.`,
       summary_md: '',
       duration_sec: 60,
-      audio_url: `http://localhost:3100/__audio/${id}.wav?token=${calls.episodes}`,
+      audio_url: unsigned() ? null : `http://localhost:3100/__audio/${id}.wav?token=${calls.episodes}`,
     });
-    return r.fulfill({ json: { episodes: [episode('e2', '2026-12-16', 'Episodio nuevo'), episode('e1', '2026-12-14', 'Episodio viejo')] } });
+    const episodes = [episode('e2', '2026-12-16', 'Episodio nuevo'), episode('e1', '2026-12-14', 'Episodio viejo')];
+    if (hasNewer()) episodes.unshift(episode('e3', '2026-12-18', 'Episodio recién salido'));
+    return r.fulfill({ json: { episodes } });
   });
   await page.route('**/api/songs', (r) => {
     calls.songs++;
@@ -72,9 +80,10 @@ async function setup(page: Page, { songSeconds = 'long', rejects = () => false }
       title,
       note: null,
       duration_sec: songSeconds === 'long' ? 60 : 2,
-      audio_url: `http://localhost:3100/__audio/${id}.wav?token=${calls.songs}`,
+      audio_url: unsigned() ? null : `http://localhost:3100/__audio/${id}.wav?token=${calls.songs}`,
     });
-    return r.fulfill({ json: { songs: [song('s1', 'Primera'), song('s2', 'Segunda')] } });
+    const songs = [song('s1', 'Primera'), song('s2', 'Segunda')].filter((s) => songIds().includes(s.id));
+    return r.fulfill({ json: { songs } });
   });
   await page.route('**/__audio/**', (r) => {
     const url = r.request().url();
@@ -183,6 +192,69 @@ test.describe('cambiar de pestaña no corta nada', () => {
     expect((await sounding(page))[0].time).toBeGreaterThan(time);
   });
 
+  for (const paused of [false, true]) {
+    test(`si sale un episodio nuevo, volver a Radio muestra el que ${paused ? 'quedó en pausa' : 'suena'}`, async ({ page }) => {
+      let newer = false;
+      const calls = await setup(page, { hasNewer: () => newer });
+      await enterAsElla(page, '/radio');
+      await page.getByRole('button', { name: 'Reproducir' }).click();
+      await page.getByRole('button', { name: 'Velocidad: 1x' }).click();
+      await expectAdvancing(page, 'e2.wav');
+      await goTo(page, 'Notas');
+      if (paused) await mini(page).getByRole('button', { name: 'Pausar' }).click();
+      newer = true;
+      const before = calls.episodes;
+      await mini(page).getByRole('link', { name: 'Volver a Radio: Episodio nuevo' }).click();
+      await expect.poll(() => calls.episodes).toBeGreaterThan(before);
+      // El nuevo ya está en la lista de abajo: la respuesta llegó.
+      await expect(page.getByRole('button', { name: 'Episodio recién salido' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 2, name: 'Episodio nuevo' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Velocidad: 1.25x' })).toBeVisible();
+      await expect(mini(page)).toHaveCount(0);
+      if (paused) await page.getByRole('button', { name: 'Reproducir' }).click();
+      await expect(page.getByRole('button', { name: 'Pausar', exact: true })).toBeVisible();
+      await expectAdvancing(page, 'e2.wav');
+    });
+  }
+
+  test('si al volver a Radio Storage no firma, el episodio que suena conserva sus mandos', async ({ page }) => {
+    let down = false;
+    await setup(page, { unsigned: () => down });
+    await enterAsElla(page, '/radio');
+    await page.getByRole('button', { name: 'Reproducir' }).click();
+    await expectAdvancing(page, 'e2.wav');
+    await goTo(page, 'Notas');
+    down = true;
+    await goTo(page, 'Radio');
+    // La respuesta sin firmas ya llegó: las canciones no están.
+    await expect(page.getByRole('heading', { name: 'Tus canciones' })).toHaveCount(0);
+    await expect(page.getByText('Este episodio salió solo escrito.')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Pausar', exact: true }).click();
+    await expect.poll(() => sounding(page)).toEqual([]);
+  });
+
+  for (const [when, left] of [
+    ['no queda ninguna', []],
+    ['queda la otra', ['s1']],
+  ] as const) {
+    test(`si borran la canción que suena, en Radio se puede pausar igual: ${when}`, async ({ page }) => {
+      let ids: readonly string[] = ['s1', 's2'];
+      await setup(page, { songIds: () => [...ids] });
+      await enterAsElla(page, '/radio');
+      await page.getByRole('button', { name: 'Escuchar Segunda' }).click();
+      await expectAdvancing(page, 's2.wav');
+      await goTo(page, 'Notas');
+      ids = left;
+      await goTo(page, 'Radio');
+      await expect(page.getByRole('button', { name: /Segunda/ })).toHaveCount(0);
+      // Ninguna otra figura como la que suena.
+      await expect(page.getByRole('button', { name: /^Pausar Primera/ })).toHaveCount(0);
+      await expect(mini(page)).toContainText('Segunda');
+      await mini(page).getByRole('button', { name: 'Pausar' }).click();
+      await expect.poll(() => sounding(page)).toEqual([]);
+    });
+  }
+
   test('en Notas, la pantalla bloqueada conserva el título y los mandos del episodio', async ({ page }) => {
     await setup(page);
     await enterAsElla(page, '/radio');
@@ -228,6 +300,16 @@ test.describe('cambiar de pestaña no corta nada', () => {
 
 const mini = (page: Page) => page.getByRole('region', { name: 'Lo que estás escuchando' });
 
+const eightNotes = async (page: Page) => {
+  await page.route('**/api/notes', (r) =>
+    r.fulfill({
+      json: {
+        notes: Array.from({ length: 8 }, (_, i) => ({ id: `${i}`, content: `Nota ${i}`, color: 'sage', status: 'pending', created_at: '2026-12-16T12:00:00Z', updated_at: '2026-12-16T12:00:00Z' })),
+      },
+    }),
+  );
+};
+
 test.describe('la barrita fuera de Radio', () => {
   test('pausa, sigue, vuelve a Radio y en pausa se cierra', async ({ page }) => {
     await setup(page);
@@ -253,6 +335,8 @@ test.describe('la barrita fuera de Radio', () => {
     await goTo(page, 'Pausa');
     await mini(page).getByRole('button', { name: 'Cerrar el reproductor' }).click();
     await expect(mini(page)).toHaveCount(0);
+    // El foco no se pierde: queda en la pestaña actual.
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Pausa' })).toBeFocused();
     await goTo(page, 'Radio');
     expect(Number(await page.getByRole('slider', { name: 'Posición del episodio' }).inputValue())).toBeGreaterThan(0);
   });
@@ -267,13 +351,7 @@ test.describe('la barrita fuera de Radio', () => {
 
   test('no tapa el final de la pantalla y se toca con 44 px', async ({ page }) => {
     await setup(page);
-    await page.route('**/api/notes', (r) =>
-      r.fulfill({
-        json: {
-          notes: Array.from({ length: 8 }, (_, i) => ({ id: `${i}`, content: `Nota ${i}`, color: 'sage', status: 'pending', created_at: '2026-12-16T12:00:00Z', updated_at: '2026-12-16T12:00:00Z' })),
-        },
-      }),
-    );
+    await eightNotes(page);
     await enterAsElla(page, '/radio');
     await page.getByRole('button', { name: 'Escuchar Primera' }).click();
     await expectAdvancing(page, 's1.wav');
@@ -299,6 +377,33 @@ test.describe('la barrita fuera de Radio', () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     const stop = (await page.getByRole('button', { name: 'Terminar' }).boundingBox())!;
     expect(stop.y + stop.height).toBeLessThanOrEqual((await mini(page).boundingBox())!.y);
+  });
+
+  test('al recorrer las notas con Tab, la barrita no tapa el foco', async ({ page }) => {
+    await setup(page);
+    await eightNotes(page);
+    await enterAsElla(page, '/radio');
+    await page.getByRole('button', { name: 'Escuchar Primera' }).click();
+    await goTo(page, 'Notas');
+    await expect(page.getByText('Nota 7')).toBeVisible();
+    await expect(mini(page)).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole('button', { name: 'Hecha' }).first().focus();
+    const top = (await mini(page).boundingBox())!.y;
+    let stops = 0;
+    for (; stops < 60; stops++) {
+      const box = await page.evaluate(() => {
+        const focused = document.activeElement!;
+        const { bottom } = focused.getBoundingClientRect();
+        return { bottom, name: focused.textContent, inContent: focused.closest('main') !== null };
+      });
+      if (!box.inContent) break;
+      expect(box.bottom, `«${box.name}», parada ${stops}`).toBeLessThanOrEqual(top);
+      await page.keyboard.press('Tab');
+    }
+    // Pasó por los botones de las ocho notas y salió del contenido.
+    expect(stops).toBeGreaterThanOrEqual(16);
+    expect(stops).toBeLessThan(60);
   });
 
   for (const [when, iso] of [
@@ -339,8 +444,8 @@ test.describe('direcciones firmadas vencidas', () => {
     await page.clock.setFixedTime(new Date('2026-12-16T22:00:00Z'));
     await mini(page).getByRole('button', { name: 'Seguir escuchando' }).click();
     await expect.poll(async () => (await sounding(page)).map((a) => a.src)).toEqual([expect.not.stringMatching(/token=1$/)]);
-    await expectAdvancing(page, 'e2.wav');
-    expect((await sounding(page))[0].time).toBeGreaterThanOrEqual(time);
+    // Al cambiar src la posición vale 0 un instante: se espera a que pase el segundo donde quedó.
+    await expect.poll(async () => (await sounding(page))[0]?.time ?? -1).toBeGreaterThan(time + 0.5);
     expect((await sounding(page))[0].time).toBeLessThan(time + 10);
     expect(calls.episodes).toBe(before + 1);
   });
@@ -374,6 +479,20 @@ test.describe('direcciones firmadas vencidas', () => {
     await page.waitForTimeout(1000);
     expect(calls.songs).toBe(before + 1);
   });
+});
+
+test('si el acceso dejó de valer, no dice que falta conexión: va a /sin-acceso', async ({ page, context }) => {
+  let revoked = false;
+  await setup(page, { rejects: () => revoked });
+  await enterAsElla(page, '/radio');
+  await page.getByRole('button', { name: 'Escuchar Primera' }).click();
+  await expectAdvancing(page, 's1.wav');
+  await goTo(page, 'Notas');
+  revoked = true;
+  await page.route('**/api/songs', (r) => r.fulfill({ status: 401, json: { error: 'Sin acceso' } }));
+  await context.clearCookies();
+  await pressOnLockScreen(page, 'nexttrack');
+  await expect(page.getByRole('heading', { name: 'Esta radio es privada' })).toBeVisible();
 });
 
 test('/fede y /sin-acceso no llevan reproductor', async ({ page, context, baseURL }) => {
