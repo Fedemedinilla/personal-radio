@@ -39,7 +39,6 @@ export async function POST(request: NextRequest) {
   }
 }
 
-
 /** Cierra la sesión de /fede. Otro sitio no puede llamarla: DELETE pide preflight y acá no hay CORS. */
 export function DELETE() {
   const response = NextResponse.json({ ok: true });
