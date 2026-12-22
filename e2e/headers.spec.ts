@@ -119,12 +119,18 @@ test.describe('Content-Security-Policy', () => {
     await page.route(/^https:\/\/ref\.supabase\.co\//, serveAudio);
     await enterAsElla(page, '/radio');
 
+    // Por archivo y no por cantidad de <audio>: puede haber uno por reproductor o uno solo para todo.
+    const loaded = (file: string) =>
+      page.locator('audio').evaluateAll(
+        (all, f) => all.some((a) => (a as HTMLAudioElement).currentSrc.includes(f) && (a as HTMLAudioElement).readyState > 0),
+        file,
+      );
     await page.getByRole('button', { name: 'Reproducir' }).click();
     await expect(page.getByRole('button', { name: 'Pausar', exact: true })).toBeVisible();
+    await expect.poll(() => loaded('episodes-audio/e1.mp3')).toBe(true);
     await page.getByRole('button', { name: 'Escuchar Primera de prueba' }).click();
     await expect(page.getByRole('button', { name: 'Pausar Primera de prueba' })).toBeVisible();
-    const ready = () => page.locator('audio').evaluateAll((all) => all.map((a) => (a as HTMLAudioElement).readyState > 0));
-    await expect.poll(ready).toEqual([true, true]);
+    await expect.poll(() => loaded('songs-audio/s1.mp3')).toBe(true);
     expect(violations).toEqual([]);
     expectPolicyOnDocuments();
   });
