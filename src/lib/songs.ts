@@ -94,15 +94,19 @@ export async function listReadySongs(db: SupabaseClient): Promise<SongView[]> {
   return rows.map(({ audio_path, ...rest }) => ({ ...rest, audio_url: urls.get(audio_path) ?? null }));
 }
 
-/** Borra la fila y el MP3. Devuelve false si no existe. */
+/**
+ * Borra el MP3 y después la fila. Devuelve false si no existe. Si Storage falla, tira y la fila
+ * queda: es la única referencia al archivo, y sin ella no habría forma de reintentar.
+ */
 export async function deleteSong(db: SupabaseClient, id: string): Promise<boolean> {
-  const { data, error } = await db.from('songs').delete().eq('id', id).select('audio_path');
+  const { data, error } = await db.from('songs').select('audio_path').eq('id', id).maybeSingle();
   if (error) throw new Error(error.message);
-  const rows = (data ?? []) as { audio_path: string }[];
-  if (rows.length === 0) return false;
-  const removed = await db.storage.from(SONGS_BUCKET).remove(rows.map((r) => r.audio_path));
-  // La fila ya no está: un MP3 que quede suelto no se ve ni se firma. Solo se avisa.
-  if (removed.error) console.warn('[canciones] no se pudo borrar el MP3 de Storage');
+  const row = data as { audio_path: string } | null;
+  if (!row) return false;
+  const removed = await db.storage.from(SONGS_BUCKET).remove([row.audio_path]);
+  if (removed.error) throw new Error(`[canciones] no se pudo borrar el MP3: ${removed.error.message}`);
+  const del = await db.from('songs').delete().eq('id', id);
+  if (del.error) throw new Error(del.error.message);
   return true;
 }
 
