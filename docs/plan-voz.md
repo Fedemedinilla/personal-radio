@@ -1,6 +1,6 @@
 # Plan · Manejar la radio por voz
 
-22/12/2026 · Plan aprobado por Federico. voz-1 está en PR ([#37](https://github.com/Fedemedinilla/personal-radio/pull/37)). El resto arranca después del 25/12: la radio tiene que andar entera sin voz, y el prototipo necesita la app publicada con HTTPS.
+22/12/2026 · Plan aprobado por Federico. voz-1 está mergeado ([#37](https://github.com/Fedemedinilla/personal-radio/pull/37)). El resto arranca después del 25/12: la radio tiene que andar entera sin voz, y el prototipo necesita la app publicada con HTTPS.
 
 ## Qué es
 
@@ -59,7 +59,7 @@ Las notas de `author = 'fede'` nunca llegan a la voz: son la sorpresa del cierre
 | Paso | Qué incluye | Listo cuando |
 |---|---|---|
 | voz-0 | Prototipo detrás del PIN de `/fede`, con dos funciones ya sobre el registro | En un iPhone real entiende, pone una canción y vuelve a escuchar con un toque |
-| voz-1 | Un reproductor único para toda la app, con su barrita. **En PR: [#37](https://github.com/Fedemedinilla/personal-radio/pull/37)** | Cambiar de pestaña no corta el audio y la pantalla bloqueada sigue andando |
+| voz-1 | Un reproductor único para toda la app, con su barrita. **Mergeado: [#37](https://github.com/Fedemedinilla/personal-radio/pull/37)** | Cambiar de pestaña no corta el audio y la pantalla bloqueada sigue andando |
 | voz-2 | Ruta del token, topes y tabla de uso sin contenido, con RLS y pgTAP | Al llegar a un tope no se abren más sesiones |
 | voz-3 | El registro completo, su guía y todas las funciones | Pasan los tests del requisito de arriba, y cada función rechaza datos inválidos |
 | voz-4 | Pantalla de escucha, aviso de privacidad y errores | Pasan e2e y axe |

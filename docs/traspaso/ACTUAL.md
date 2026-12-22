@@ -2,18 +2,20 @@
 
 ## Noche del 22/12/2026: auditoría, reproductor único y guía
 
-Nada se mergeó ni se aplicó: los PR esperan a Federico. Salen todos desde `ed2a33c`, no comparten archivos y se probaron juntos: 451 tests unitarios, 72 e2e y 179 pgTAP.
+Mergeados por el Manager con el OK de Federico el 22/12, con Squash. En la base real no se aplicó nada. Las seis ramas de código se probaron juntas antes: 451 tests unitarios, 72 e2e y 179 pgTAP.
 
-| PR | Qué trae | Cuándo mergear |
+| PR | Qué trae | Merge |
 |---|---|---|
-| Fedemedinilla/personal-radio#39 | PIN solo con el link, cupos y «Cerrar sesión» | Antes de publicar |
-| Fedemedinilla/personal-radio#37 | voz-1: un solo reproductor para toda la app | Antes de la prueba en el iPhone |
-| Fedemedinilla/personal-radio#41 | Log público sin textos ajenos y notas como material (`episode@4`) | Antes del primer episodio |
-| Fedemedinilla/personal-radio#40 | Borrar una canción no deja el MP3 suelto | Antes de subir canciones |
-| Fedemedinilla/personal-radio#42 | pgTAP que recorre toda la base y una migración sin aplicar | Cualquier momento |
-| Fedemedinilla/personal-radio#43 | Cabeceras de seguridad y CSP | Solo si se puede probar el audio y la subida en producción |
-| Fedemedinilla/personal-radio#38 | Guía del iPhone para el 25/12 (`docs/prueba-iphone.md`) | Después de #37 |
-| Fedemedinilla/personal-radio#44 | Informe de la auditoría (`docs/auditorias/2026-12-22-seguridad.md`) | Después de los arreglos |
+| Fedemedinilla/personal-radio#39 | PIN solo con el link, cupos y «Cerrar sesión» | `fe7501a` |
+| Fedemedinilla/personal-radio#37 | voz-1: un solo reproductor para toda la app | `ae3c7f5` |
+| Fedemedinilla/personal-radio#41 | Log público sin textos ajenos y notas como material (`episode@4`) | `ed19c4d` |
+| Fedemedinilla/personal-radio#40 | Borrar una canción no deja el MP3 suelto | `6546cfd` |
+| Fedemedinilla/personal-radio#42 | pgTAP que recorre toda la base y una migración sin aplicar | `7a6c3aa` |
+| Fedemedinilla/personal-radio#43 | Cabeceras de seguridad y CSP | `3f4c750` |
+| Fedemedinilla/personal-radio#38 | Guía del iPhone para el 25/12 (`docs/prueba-iphone.md`) | `1f37fdb` |
+| Fedemedinilla/personal-radio#44 | Informe de la auditoría (`docs/auditorias/2026-12-22-seguridad.md`) | Abierto al escribir esto |
+
+**Lo primero después del deploy es probar la CSP de #43:** una canción, un episodio y una subida desde `/fede` (`docs/prueba-iphone.md`, C3, E1 y E6). Los e2e simulan Supabase, así que un error ahí se ve recién en producción. Si algo se corta, el primer sospechoso es `src/lib/security-headers.ts`, y #43 se puede revertir solo.
 
 Lo que cambia para quien siga:
 
@@ -43,7 +45,7 @@ Lo que cambia para quien siga:
 - **Ojo con las versiones:** la base registró cada migración con la hora en que se aplicó (`20261222051345` a `20261222051626`), no con la del nombre del archivo. No uses `supabase db push` sin reparar antes ese historial: querría aplicarlas otra vez.
 - **La red de la sesión llega a Supabase y a Vercel.** No hay conector de Vercel: esa parte la hace Federico desde el navegador.
 - **Falta:** conectar Vercel con las 5 claves, los GET en producción, la primera canción y la prueba en el iPhone.
-- **Plan nuevo:** manejar la radio por voz, en `docs/plan-voz.md`. voz-1 está en PR (#37); el resto arranca después del 25/12.
+- **Plan nuevo:** manejar la radio por voz, en `docs/plan-voz.md`. voz-1 está mergeado (#37); el resto arranca después del 25/12.
 
 ### Decisiones
 
@@ -90,7 +92,7 @@ Cada paso salió en su propio PR, con su test en rojo primero, y el mapa del roa
   | Fedemedinilla/personal-radio#14 | Job `e2e`: Playwright con axe, iPhone 15 emulado | `b7cac5b` |
 
 - **Etapa 2:** ver la tabla de «Etapa 2: decisiones y avance», más abajo. radio-2, radio-3, radio-4 y diseno-5 están en verde.
-- **En curso:** los PR de la noche del 22/12, listos y sin mergear (primera sección).
+- **En curso:** la puesta en marcha. Falta que Federico conecte Vercel.
 - **No empezado:**
   - radio-1 sigue «en espera»: las listas de temas y recomendaciones. El episodio sale igual sin ellas.
   - Prueba en iPhone real (diseno-6): la hace Federico cuando Vercel publique la app.
