@@ -27,8 +27,3 @@ export function titleFromFileName(name: string): string {
     .replace(/\s+/g, ' ')
     .trim();
 }
-
-/** Cuando un <audio> empieza, los demás de la página se pausan: nunca suenan dos a la vez. */
-export function pauseOthers(playing: HTMLMediaElement): void {
-  for (const el of Array.from(document.querySelectorAll('audio'))) if (el !== playing && !el.paused) el.pause();
-}
