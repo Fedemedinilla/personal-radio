@@ -16,9 +16,17 @@ import {
   type NoteUpdateInput,
 } from './types';
 
+/** Texto libre: sin espacios en las puntas y sin U+0000, que Postgres no guarda y terminaba en un 500. */
+const freeText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .refine((v) => !v.includes('\u0000'), 'Tiene un carácter que no se puede guardar');
+
 export const newNoteSchema = z
   .object({
-    content: z.string().trim().min(1).max(NOTE_MAX_LENGTH),
+    content: freeText(NOTE_MAX_LENGTH).min(1),
     color: z.enum(NOTE_COLORS).default('butter'),
     forFede: z.boolean().optional(),
   })
@@ -41,18 +49,15 @@ export const pinSchema = z.object({ pin: z.string().regex(/^\d{4}$/) }).strict()
 export const listItemIdSchema = z.uuid();
 
 export const newTopicSchema = z
-  .object({ topic: z.string().trim().min(1).max(TOPIC_MAX_LENGTH) })
+  .object({ topic: freeText(TOPIC_MAX_LENGTH).min(1) })
   .strict() satisfies z.ZodType<NewTopicInput, unknown>;
 
 /** La nota es opcional: vacía o ausente se guarda como null. */
 export const newRecommendationSchema = z
   .object({
     kind: z.enum(RECOMMENDATION_KINDS),
-    title: z.string().trim().min(1).max(RECOMMENDATION_TITLE_MAX_LENGTH),
-    note: z
-      .string()
-      .trim()
-      .max(RECOMMENDATION_NOTE_MAX_LENGTH)
+    title: freeText(RECOMMENDATION_TITLE_MAX_LENGTH).min(1),
+    note: freeText(RECOMMENDATION_NOTE_MAX_LENGTH)
       .nullish()
       .transform((v) => (v ? v : null)),
   })
@@ -62,11 +67,8 @@ export const newRecommendationSchema = z
 
 export const newSongSchema = z
   .object({
-    title: z.string().trim().min(1).max(SONG_TITLE_MAX_LENGTH),
-    note: z
-      .string()
-      .trim()
-      .max(SONG_NOTE_MAX_LENGTH)
+    title: freeText(SONG_TITLE_MAX_LENGTH).min(1),
+    note: freeText(SONG_NOTE_MAX_LENGTH)
       .nullish()
       .transform((v) => (v ? v : null)),
     size_bytes: z.number().int().positive().max(SONG_MAX_BYTES),
