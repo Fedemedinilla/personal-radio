@@ -138,6 +138,23 @@ describe('synthesizeDialogue', () => {
     expect(g.calls).toHaveLength(1);
   });
 
+  it('el estado de Google queda aparte del mensaje, y solo si tiene forma de código', async () => {
+    const fail = async (status: string) => {
+      const g = fakeGemini([json({ error: { code: 400, message: 'texto libre', status } }, 400)]);
+      return synthesizeDialogue(dialogue, { apiKey: KEY, fetch: g.fetch, ...quiet }).catch((e: unknown) => e);
+    };
+    expect(await fail('INVALID_ARGUMENT')).toMatchObject({ status: 400, reason: 'INVALID_ARGUMENT' });
+    expect(await fail('Buen día, arrancamos.')).toMatchObject({ status: 400, reason: null });
+  });
+
+  it('una respuesta que no es JSON tira un VoiceError que no la cita', async () => {
+    const g = fakeGemini([new Response('Buen día, arrancamos.', { status: 200 })]);
+    const err = await synthesizeDialogue(dialogue, { apiKey: KEY, fetch: g.fetch, ...quiet }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(VoiceError);
+    expect((err as VoiceError).message).toMatch(/no se pudo leer.*SyntaxError/);
+    expect((err as VoiceError).message).not.toMatch(/Buen/);
+  });
+
   it('una respuesta sin audio tira', async () => {
     const g = fakeGemini([json({ id: 'x', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text: 'hola' }] }] })]);
     await expect(synthesizeDialogue(dialogue, { apiKey: KEY, fetch: g.fetch, ...quiet })).rejects.toThrow(/sin audio/);
