@@ -16,6 +16,8 @@ revoke execute on function public.set_updated_at() from public, anon, authentica
 -- resto. Los topes, la firma y los permisos no cambian.
 -- - Piso de un día: es la ventana más larga que usa la app (el tope global diario). Con p_window
 --   sola, un intento de la ventana de una hora borraría lo que cuenta ese tope.
+--   Ninguna ventana puede pasar de un día sin subir este piso: el intento de otra clave purgaría
+--   filas que todavía cuentan y ese tope no cortaría.
 -- - skip locked: el advisory lock es por clave, así que dos claves distintas purgan a la vez. Cada
 --   una saltea lo que la otra ya está borrando y nunca se traban.
 -- - De a 1000: ningún login espera una limpieza grande. Cada intento suma a lo sumo una fila, así
