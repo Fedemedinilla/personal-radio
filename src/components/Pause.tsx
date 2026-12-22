@@ -123,7 +123,7 @@ function Breathing({ mode, onStop }: { mode: SessionMode; onStop: (completed: bo
   const open = motion ? b.open : STILL_OPEN;
 
   return (
-    <div className="flex min-h-[calc(100dvh-11rem)] flex-col items-center justify-between gap-6 text-center">
+    <div className="flex min-h-[calc(100dvh-11rem-var(--mini-player-space,0rem))] flex-col items-center justify-between gap-6 text-center">
       <p className="pt-2 text-sm text-muted">
         {MODE_LABEL[mode]} · quedan <span className="tabular-nums">{formatRemaining(b.remainingMs)}</span>
       </p>

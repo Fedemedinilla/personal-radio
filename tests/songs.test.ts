@@ -33,9 +33,12 @@ interface FakeStorage {
   uploaded: Map<string, { size: number; contentType: string }>;
   calls: string[];
   failSigning: boolean;
+  failRemove: boolean;
+  /** Algo que pasa justo mientras se consulta el archivo, para armar carreras. */
+  duringInfo: (() => Promise<unknown>) | null;
 }
 
-const storage: FakeStorage = { uploaded: new Map(), calls: [], failSigning: false };
+const storage: FakeStorage = { uploaded: new Map(), calls: [], failSigning: false, failRemove: false, duringInfo: null };
 
 function client(): SupabaseClient {
   const base = supabaseOverPglite(db).client as unknown as Record<string, unknown>;
@@ -48,12 +51,14 @@ function client(): SupabaseClient {
       },
       async info(path: string) {
         storage.calls.push(`info ${bucket}/${path}`);
+        await storage.duringInfo?.();
         const f = storage.uploaded.get(`${bucket}/${path}`);
         if (!f) return { data: null, error: { message: 'Object not found', status: 404 } };
         return { data: { name: path, size: f.size, contentType: f.contentType }, error: null };
       },
       async remove(paths: string[]) {
         storage.calls.push(`remove ${bucket}/${paths.join(',')}`);
+        if (storage.failRemove) return { data: null, error: { message: 'storage caído' } };
         for (const p of paths) storage.uploaded.delete(`${bucket}/${p}`);
         return { data: [], error: null };
       },
@@ -74,6 +79,8 @@ beforeEach(async () => {
   storage.uploaded.clear();
   storage.calls.length = 0;
   storage.failSigning = false;
+  storage.failRemove = false;
+  storage.duringInfo = null;
   current = client();
   process.env.COOKIE_SECRET = SECRET;
   process.env.APP_ACCESS_TOKEN = TOKEN;
@@ -148,6 +155,43 @@ describe('subida en dos pasos', () => {
   });
 });
 
+describe('subida que termina después de borrar la canción', () => {
+  it('confirmarla da not_found y no deja el MP3 huérfano', async () => {
+    const { song, upload } = await createSongUpload(current, { title: 'X', note: null, size_bytes: 10 });
+    await deleteSong(current, song.id);
+    browserUploads(upload.path); // la firma vale 2 horas: el PUT tardío entra igual
+    expect(await markSongReady(current, song.id, 120)).toBe('not_found');
+    expect(storage.uploaded.size).toBe(0);
+  });
+
+  it('si se borra mientras se confirma, tampoco responde lista ni deja el MP3', async () => {
+    const { song, upload } = await createSongUpload(current, { title: 'X', note: null, size_bytes: 10 });
+    storage.duringInfo = async () => {
+      await deleteSong(current, song.id);
+      browserUploads(upload.path);
+    };
+    expect(await markSongReady(current, song.id, 120)).toBe('not_found');
+    expect(storage.uploaded.size).toBe(0);
+  });
+
+  it('si Storage no puede limpiar el huérfano, responde not_found igual', async () => {
+    storage.failRemove = true;
+    expect(await markSongReady(current, '00000000-0000-4000-8000-000000000999', 120)).toBe('not_found');
+  });
+
+  it('nunca borra el MP3 de una canción que tiene fila', async () => {
+    const song = await readySong('Uno');
+    const { song: wrong, upload } = await createSongUpload(current, { title: 'X', note: null, size_bytes: 10 });
+    browserUploads(upload.path, 10, 'audio/wav');
+    expect(await markSongReady(current, song.id, 200)).toBe('ready');
+    expect(await markSongReady(current, wrong.id, 120)).toBe('not_uploaded');
+    // Una lectura que falla no es lo mismo que una fila que no está.
+    await expect(markSongReady(current, 'no-es-uuid', 120)).rejects.toThrow();
+    expect(storage.calls.filter((c) => c.startsWith('remove'))).toEqual([]);
+    expect(storage.uploaded.size).toBe(2);
+  });
+});
+
 describe('lo que ve ella', () => {
   it('solo las listas, en orden, con la dirección firmada y sin la ruta', async () => {
     await readySong('Uno');
@@ -173,6 +217,41 @@ describe('borrar y ordenar', () => {
     expect(storage.calls).toContain(`remove songs-audio/songs/${song.id}.mp3`);
     expect(await listSongs(current)).toEqual([]);
     expect(await deleteSong(current, song.id)).toBe(false);
+  });
+
+  it('si Storage no borra el MP3, falla y la canción sigue en la lista para reintentar', async () => {
+    const song = await readySong('Uno');
+    storage.failRemove = true;
+    await expect(deleteSong(current, song.id)).rejects.toThrow();
+    expect((await listSongs(current)).map((s) => s.id)).toEqual([song.id]);
+
+    storage.failRemove = false;
+    expect(await deleteSong(current, song.id)).toBe(true);
+    expect(await listSongs(current)).toEqual([]);
+    expect(storage.uploaded.size).toBe(0);
+  });
+
+  it('si la base no borra la fila, falla; el reintento anda aunque el MP3 ya no esté', async () => {
+    const song = await readySong('Uno');
+    const failedDelete = { eq: async () => ({ data: null, error: { message: 'base caída' } }) };
+    const broken = {
+      storage: current.storage,
+      from: (table: string) => ({ ...current.from(table), delete: () => failedDelete }),
+    } as unknown as SupabaseClient;
+    await expect(deleteSong(broken, song.id)).rejects.toThrow('base caída');
+    expect((await listSongs(current)).map((s) => s.id)).toEqual([song.id]);
+    expect(storage.uploaded.size).toBe(0);
+
+    expect(await deleteSong(current, song.id)).toBe(true);
+    expect(await listSongs(current)).toEqual([]);
+  });
+
+  it('borra también una pendiente sin MP3 y no toca los archivos de las demás', async () => {
+    const other = await readySong('Otra');
+    const { song } = await createSongUpload(current, { title: 'A medio subir', note: null, size_bytes: 10 });
+    expect(await deleteSong(current, song.id)).toBe(true);
+    expect((await listSongs(current)).map((s) => s.id)).toEqual([other.id]);
+    expect([...storage.uploaded.keys()]).toEqual([`${SONGS_BUCKET}/${songAudioPath(other.id)}`]);
   });
 
   it('el orden nuevo queda tal cual, también para ella', async () => {
@@ -241,6 +320,14 @@ describe('API de /fede para canciones', () => {
     expect((await fedeOrder.PUT(await req('/api/fede/songs/order', { method: 'PUT', body: { ids: [song.id] } }))).status).toBe(204);
     expect((await fedeSong.DELETE(await req(`/api/fede/songs/${song.id}`, { method: 'DELETE' }), params(song.id))).status).toBe(204);
     expect((await fedeSong.DELETE(await req(`/api/fede/songs/${song.id}`, { method: 'DELETE' }), params(song.id))).status).toBe(404);
+  });
+
+  it('si Storage no borra el MP3, el DELETE da 500 y la canción sigue en la lista', async () => {
+    const song = await readySong('Uno');
+    storage.failRemove = true;
+    const res = await fedeSong.DELETE(await req(`/api/fede/songs/${song.id}`, { method: 'DELETE' }), params(song.id));
+    expect(res.status).toBe(500);
+    expect((await listSongs(current)).map((s) => s.id)).toEqual([song.id]);
   });
 
   it('un archivo de más de 20 MB o un campo de más da 400 y no firma nada', async () => {

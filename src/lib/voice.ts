@@ -39,12 +39,19 @@ export const DEFAULT_VOICE_CONFIG: VoiceConfig = {
   voices: { HostA: 'Aoede', HostB: 'Puck' },
 };
 
+/**
+ * Con `status`, el mensaje trae el texto libre de Google, que puede citar el diálogo: no va al log.
+ * Para el log están `status` y `reason`. Sin `status`, el mensaje es fijo.
+ */
 export class VoiceError extends Error {
   readonly status: number | null;
-  constructor(message: string, status: number | null = null) {
+  /** El estado de Google, como INVALID_ARGUMENT. */
+  readonly reason: string | null;
+  constructor(message: string, status: number | null = null, reason: string | null = null) {
     super(message);
     this.name = 'VoiceError';
     this.status = status;
+    this.reason = reason;
   }
 }
 
@@ -146,7 +153,9 @@ const interactionSchema = z.object({
     )
     .default([]),
 });
-const errorSchema = z.object({ error: z.object({ message: z.string() }) });
+const errorSchema = z.object({
+  error: z.object({ message: z.string(), status: z.string().regex(/^[A-Z_]{1,40}$/).nullable().catch(null) }),
+});
 
 export function extractAudio(json: unknown): Buffer {
   const parsed = interactionSchema.safeParse(json);
@@ -193,14 +202,21 @@ async function post(body: unknown, opts: Required<Omit<SynthesizeOptions, 'confi
       }
       throw new VoiceError(`No se pudo llegar a Gemini (${err instanceof Error ? err.name : 'error'})`);
     }
-    if (res.ok) return extractAudio(await res.json());
+    if (res.ok) {
+      const json: unknown = await res.json().catch((err: unknown) => {
+        // Solo el nombre: un SyntaxError cita un pedazo de la respuesta.
+        throw new VoiceError(`Gemini respondió ${res.status}, pero no se pudo leer la respuesta (${err instanceof Error ? err.name : 'error'})`);
+      });
+      return extractAudio(json);
+    }
     if (attempt === 1 && RETRYABLE.has(res.status)) {
       opts.log(`  voz: Gemini respondió ${res.status}; reintento`);
       await opts.sleep(RETRY_DELAY_MS);
       continue;
     }
     const detail = errorSchema.safeParse(await res.json().catch(() => null));
-    throw new VoiceError(`Gemini respondió ${res.status}${detail.success ? `: ${detail.data.error.message}` : ''}`, res.status);
+    const error = detail.success ? detail.data.error : null;
+    throw new VoiceError(`Gemini respondió ${res.status}${error ? `: ${error.message}` : ''}`, res.status, error?.status ?? null);
   }
 }
 
