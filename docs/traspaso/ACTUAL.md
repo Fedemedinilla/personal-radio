@@ -1,4 +1,25 @@
-# Traspaso · personal-radio · etapa 2 en código, falta lo real
+# Traspaso · personal-radio · base real lista, falta Vercel
+
+## Puesta en marcha (22/12/2026)
+
+- **Base real creada:** proyecto «Personal Radio» en Supabase, plan gratuito, `us-east-1`. Las seis migraciones están aplicadas, en orden y de a una.
+- **Verificado en la base:**
+  - el MD5 del SQL aplicado coincide con el de cada archivo de `supabase/migrations/`;
+  - 13 tablas, las 13 con RLS forzado, sin políticas y sin permisos para `anon` ni `authenticated`;
+  - los buckets `episodes-audio` y `songs-audio` son privados, solo `audio/mpeg` y hasta 20 MB.
+- **Ojo con las versiones:** la base registró cada migración con la hora en que se aplicó (`20261222051345` a `20261222051626`), no con la del nombre del archivo. No uses `supabase db push` sin reparar antes ese historial: querría aplicarlas otra vez.
+- **La red de la sesión llega a Supabase y a Vercel.** No hay conector de Vercel: esa parte la hace Federico desde el navegador.
+- **Falta:** conectar Vercel con las 5 claves, los GET en producción, la primera canción y la prueba en el iPhone.
+- **Plan nuevo:** manejar la radio por voz, en `docs/plan-voz.md`. Sin código. Arranca después de la puesta en marcha.
+
+### Decisiones
+
+- En la pregunta de aplicar las migraciones se decidió por: sí, en la sesión dedicada del 22/12 y con pedido explícito (Federico, vía el Manager, 22/12/2026).
+- En la pregunta de la subida de audio se decidió por: los MP3 suben directo a Storage con subida firmada, nunca por una ruta de Vercel (Federico, vía el Manager, 22/12/2026).
+- En la pregunta de radio-7 se decidió por: sin noticias por ahora (Federico, vía el Manager, 22/12/2026).
+- En la pregunta de la voz se decidió por: las 13 decisiones de `docs/plan-voz.md`, con un registro de funciones fácil de ampliar como requisito de la primera versión (Federico, en la sesión, 22/12/2026).
+
+## Lo anterior
 
 22/12/2026 · Mergeado hasta #33: la etapa 2 con las fuentes reales (radio-5 y radio-6), el tema de noche (diseno-7) y «Tus canciones» (radio-8). Todo lo del código está. Lo que falta es de Federico: Vercel, las claves, las seis migraciones, la primera corrida real, subir las canciones y la prueba en un iPhone (diseno-6). Web Push no arranca hasta que Federico lo pida.
 
@@ -218,7 +239,7 @@ Lo hace Federico:
    - Listo cuando `gh api repos/Fedemedinilla/personal-radio/deployments` devuelve al menos un deploy de producción.
 3. **Cargar las 5 claves en Vercel:** `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_ACCESS_TOKEN` (32 caracteres o más), `ADMIN_PIN` (4 dígitos) y `COOKIE_SECRET`.
    - Listo cuando la app publicada no responde 503 y `/?key=…` deja entrar.
-4. **Aplicar las seis migraciones** a la base real, en este orden y antes del primer deploy, en una sesión dedicada y con su pedido explícito:
+4. **Hecho el 22/12: aplicar las seis migraciones** a la base real, en este orden y antes del primer deploy, en una sesión dedicada y con su pedido explícito:
    1. `supabase/migrations/20261215000000_dia1_schema.sql`;
    2. `supabase/migrations/20261216000000_para_fede.sql`. Sin esta, `GET /api/notes` falla porque filtra por `recipient`;
    3. `supabase/migrations/20261218000000_llm_ledger.sql`, el registro de gasto con los topes;
