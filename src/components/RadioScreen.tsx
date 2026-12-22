@@ -8,6 +8,7 @@ import { IconRadio } from './icons';
 import { FernFrond, SeedSprout } from './illustrations';
 import { LeafLight } from './LeafLight';
 import { RadioPlayer } from './RadioPlayer';
+import { RadioSongs } from './RadioSongs';
 
 type Load = { state: 'loading' } | { state: 'error' } | { state: 'ready'; episodes: EpisodeView[] };
 
@@ -126,6 +127,8 @@ export function RadioScreen() {
           <Summary md={current.summary_md} />
         </>
       )}
+
+      <RadioSongs />
 
       {episodes.length > 1 && (
         <section className="flex flex-col gap-2">

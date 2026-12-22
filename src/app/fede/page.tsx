@@ -1,6 +1,7 @@
 import { FedeEpisodeButton } from '@/components/FedeEpisodeButton';
 import { FedeInbox } from '@/components/FedeInbox';
 import { RecommendationList, TopicList } from '@/components/FedeLists';
+import { FedeSongs } from '@/components/FedeSongs';
 
 export default function AdminHome() {
   return (
@@ -10,6 +11,7 @@ export default function AdminHome() {
       <FedeInbox />
       <TopicList />
       <RecommendationList />
+      <FedeSongs />
       <section className="flex flex-col gap-2">
         <p className="text-muted">Con la etapa 2 se suman acá:</p>
         <ul className="list-disc pl-6 leading-relaxed">
