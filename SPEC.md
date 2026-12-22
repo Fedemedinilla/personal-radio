@@ -17,7 +17,7 @@ El repo es **público**. Por eso ningún archivo lleva el nombre de la destinata
 - **D2 · Cron en GitHub Actions.** El repo es público para que Actions corra gratis. `scripts/build-episode.ts` corre domingos, martes y jueves a las 22:00 ART (`0 1 * * 1,3,5` UTC). El aviso de la mañana sale lunes, miércoles y viernes a las 07:30 ART (`30 10 * * 1,3,5` UTC). Los dos aceptan `workflow_dispatch` con `date` y `force`.
 - **D3 · Claude por el gateway.** Toda llamada a Claude pasa por `@fedemedinilla/claude-gateway` (npm, del toolkit), con tope de gasto por episodio y por mes. El modelo es `claude-sonnet-5-5`, con salida estructurada validada con zod. Nadie importa `@anthropic-ai/sdk` directo.
 - **D4 · Voz con Gemini.** Gemini TTS en modo multi-speaker, con dos voces, por REST (`v1beta/interactions`). Verificado el 19/12/2026 en la documentación de Google: el modelo del borrador (`gemini-2.5-flash-preview-tts`) ya no figura; se usa `gemini-3.8-flash-tts`. Aoede y Puck siguen entre las voces prearmadas. Para el acento rioplatense puede hacer falta una voz de la biblioteca extendida o una diseñada: la elige Federico escuchando en AI Studio (`src/lib/voice.ts`). `ffmpeg` normaliza (`loudnorm=I=-16:TP=-1.5:LRA=11`) y suma intro y outro si existen.
-- **D5 · Next.js en Vercel y Supabase.** Postgres más el bucket `episodes-audio`. Vercel publica desde GitHub. Supabase y Vercel están bloqueados en las sesiones de Claude: la base se arma con migraciones en `supabase/migrations/`, y nadie aplica nada a la base real sin el pedido de Federico.
+- **D5 · Next.js en Vercel y Supabase.** Postgres más los buckets privados `episodes-audio` y `songs-audio`. Vercel publica desde GitHub. Supabase y Vercel están bloqueados en las sesiones de Claude: la base se arma con migraciones en `supabase/migrations/`, y nadie aplica nada a la base real sin el pedido de Federico.
 - **D6 · Acceso sin fricción.**
   - `/` entra con un link de invitación (`?key=...`). El token se guarda en una cookie `HttpOnly` de 365 días y **se borra de la dirección** con un redirect apenas se guarda.
   - `/fede` pide un PIN de 4 dígitos, **con límite de intentos** (por ejemplo, 5 por hora y por IP, guardado en la base).
@@ -74,6 +74,7 @@ Va en `supabase/migrations/`, con RLS en cada tabla y un test pgTAP por tabla: u
 - `recommendations` (nueva): `id`, `kind` (`song`, `book`, `film`, `place`), `title`, `note`, `used_at`.
 - `settings` (nueva, una fila): `use_calendar` (boolean, `false`), `calendar_id`, `context_md` (el contexto personal que lee el prompt).
 - `pin_attempts` (nueva): `ip_hash`, `attempted_at`, para el límite de D6.
+- `songs` (radio-8): `id`, `title`, `note`, `audio_path` (ruta en el bucket privado `songs-audio`, solo MP3 y hasta 20 MB), `duration_sec`, `position`, `status` (`pending`, `ready`), `created_at`. Ella ve solo las `ready`.
 
 `GET /api/notes` filtra siempre `author = 'ella'`: las notas sorpresa no se ven antes de que salgan en el episodio.
 
@@ -91,6 +92,7 @@ Una barra fija abajo con tres pestañas, respetando el safe area: **Notas**, **R
 - **Radio:** la frase del día, el reproductor y el acordeón «Ver resumen escrito», más los episodios anteriores.
   - **Reproductor:** reproducir, pausar, ±15 s, velocidad 1x / 1.25x / 1.5x y una barra táctil.
   - **Media Session API** sobre un `<audio>` (no Web Audio), para que en la pantalla bloqueada aparezcan el título y los controles.
+  - **Tus canciones** (radio-8): debajo del episodio, la playlist de las canciones que hizo Federico. Al terminar una pasa a la siguiente, con siguiente y anterior en la pantalla bloqueada. El episodio y una canción nunca suenan a la vez. Sin canciones, la sección no aparece. Ella solo escucha.
 - **Pausa:** el suspiro cíclico, con dos tomas de aire por la nariz y una exhalación larga por la boca.
   - Dos modos: 5 minutos, o un rescate de 1 minuto.
   - Lleva el aviso «si te mareás, pará» y usa la Screen Wake Lock API mientras dura.
@@ -100,6 +102,7 @@ Una barra fija abajo con tres pestañas, respetando el safe area: **Notas**, **R
 - **`/fede`:**
   - notas secretas y lo que ella le manda;
   - listas de temas y recomendaciones;
+  - «Tus canciones»: subir un MP3, ordenarlas y borrarlas. El archivo sube directo a Storage con una dirección firmada, porque Vercel corta los pedidos de más de 4,5 MB;
   - el interruptor del calendario y el contexto personal;
   - los últimos episodios con su `script_json`;
   - el botón «Generar episodio ahora» (`POST /api/trigger`, `workflow_dispatch`).
@@ -142,6 +145,7 @@ Por etapas. Cada etapa cierra con `npm run build` y `npx tsc --noEmit` en verde,
      - radio-5: el dato curioso sale de Wikipedia en español, con el tema de `topics` o de una lista genérica.
      - radio-6: las efemérides salen del feed «un día como hoy» de Wikipedia, sin hechos pesados.
      - radio-7, **sin noticias por ahora** (Federico, 20/12). El feed de Google News lo prohíbe: su `<copyright>` dice que es «solely for the purpose of rendering Google News results within a personal feed reader for personal, non-commercial use. Any other use of the feed is expressly prohibited.» Las otras fuentes tampoco sirven (ver el traspaso). Se retoma si aparece una fuente de noticias que permita este uso.
+   - radio-8, **Tus canciones** (Federico, 22/12): la playlist de canciones hechas con Suno, en Radio. Federico las sube desde `/fede`; nunca pasan por el repo ni por el chat. Lleva la tabla `songs` y el bucket privado `songs-audio`.
 3. **Bienestar liviano:**
    - La barra de tres pestañas y la bienvenida para instalar la app.
    - El modo noche del tablero.
