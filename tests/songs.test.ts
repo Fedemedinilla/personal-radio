@@ -34,9 +34,11 @@ interface FakeStorage {
   calls: string[];
   failSigning: boolean;
   failRemove: boolean;
+  /** Algo que pasa justo mientras se consulta el archivo, para armar carreras. */
+  duringInfo: (() => Promise<unknown>) | null;
 }
 
-const storage: FakeStorage = { uploaded: new Map(), calls: [], failSigning: false, failRemove: false };
+const storage: FakeStorage = { uploaded: new Map(), calls: [], failSigning: false, failRemove: false, duringInfo: null };
 
 function client(): SupabaseClient {
   const base = supabaseOverPglite(db).client as unknown as Record<string, unknown>;
@@ -49,6 +51,7 @@ function client(): SupabaseClient {
       },
       async info(path: string) {
         storage.calls.push(`info ${bucket}/${path}`);
+        await storage.duringInfo?.();
         const f = storage.uploaded.get(`${bucket}/${path}`);
         if (!f) return { data: null, error: { message: 'Object not found', status: 404 } };
         return { data: { name: path, size: f.size, contentType: f.contentType }, error: null };
@@ -77,6 +80,7 @@ beforeEach(async () => {
   storage.calls.length = 0;
   storage.failSigning = false;
   storage.failRemove = false;
+  storage.duringInfo = null;
   current = client();
   process.env.COOKIE_SECRET = SECRET;
   process.env.APP_ACCESS_TOKEN = TOKEN;
@@ -148,6 +152,43 @@ describe('subida en dos pasos', () => {
     const [saved] = await listSongs(current);
     expect(saved).toMatchObject({ status: 'ready', duration_sec: 120 });
     expect(await markSongReady(current, '00000000-0000-4000-8000-000000000999', 120)).toBe('not_found');
+  });
+});
+
+describe('subida que termina después de borrar la canción', () => {
+  it('confirmarla da not_found y no deja el MP3 huérfano', async () => {
+    const { song, upload } = await createSongUpload(current, { title: 'X', note: null, size_bytes: 10 });
+    await deleteSong(current, song.id);
+    browserUploads(upload.path); // la firma vale 2 horas: el PUT tardío entra igual
+    expect(await markSongReady(current, song.id, 120)).toBe('not_found');
+    expect(storage.uploaded.size).toBe(0);
+  });
+
+  it('si se borra mientras se confirma, tampoco responde lista ni deja el MP3', async () => {
+    const { song, upload } = await createSongUpload(current, { title: 'X', note: null, size_bytes: 10 });
+    storage.duringInfo = async () => {
+      await deleteSong(current, song.id);
+      browserUploads(upload.path);
+    };
+    expect(await markSongReady(current, song.id, 120)).toBe('not_found');
+    expect(storage.uploaded.size).toBe(0);
+  });
+
+  it('si Storage no puede limpiar el huérfano, responde not_found igual', async () => {
+    storage.failRemove = true;
+    expect(await markSongReady(current, '00000000-0000-4000-8000-000000000999', 120)).toBe('not_found');
+  });
+
+  it('nunca borra el MP3 de una canción que tiene fila', async () => {
+    const song = await readySong('Uno');
+    const { song: wrong, upload } = await createSongUpload(current, { title: 'X', note: null, size_bytes: 10 });
+    browserUploads(upload.path, 10, 'audio/wav');
+    expect(await markSongReady(current, song.id, 200)).toBe('ready');
+    expect(await markSongReady(current, wrong.id, 120)).toBe('not_uploaded');
+    // Una lectura que falla no es lo mismo que una fila que no está.
+    await expect(markSongReady(current, 'no-es-uuid', 120)).rejects.toThrow();
+    expect(storage.calls.filter((c) => c.startsWith('remove'))).toEqual([]);
+    expect(storage.uploaded.size).toBe(2);
   });
 });
 

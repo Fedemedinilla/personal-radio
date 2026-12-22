@@ -60,19 +60,31 @@ export async function createSongUpload(db: SupabaseClient, input: NewSongInput):
 
 export type ReadyResult = 'ready' | 'not_found' | 'not_uploaded';
 
+/**
+ * Limpia el MP3 de una subida que terminó después de borrar la canción: la firma vale 2 horas y no
+ * depende de la fila. Solo se llama sin fila; como la fila se crea antes de firmar, es huérfano.
+ */
+async function dropOrphan(db: SupabaseClient, path: string): Promise<'not_found'> {
+  const removed = await db.storage.from(SONGS_BUCKET).remove([path]);
+  if (removed.error) console.warn('[canciones] quedó un MP3 sin canción en Storage');
+  return 'not_found';
+}
+
 /** Pasa la canción a lista si el MP3 ya está en Storage. */
 export async function markSongReady(db: SupabaseClient, id: string, durationSec: number): Promise<ReadyResult> {
   const { data, error } = await db.from('songs').select('audio_path').eq('id', id).maybeSingle();
   if (error) throw new Error(error.message);
   const row = data as { audio_path: string } | null;
-  if (!row) return 'not_found';
+  if (!row) return dropOrphan(db, songAudioPath(id));
   const info = await db.storage.from(SONGS_BUCKET).info(row.audio_path);
   if (info.error || !info.data) return 'not_uploaded';
   // El bucket ya solo acepta MP3; se mira igual, por si alguien cambió el bucket a mano.
   const type = (info.data as { contentType?: string }).contentType;
   if (type && type !== 'audio/mpeg') return 'not_uploaded';
-  const upd = await db.from('songs').update({ status: 'ready', duration_sec: durationSec }).eq('id', id);
+  const upd = await db.from('songs').update({ status: 'ready', duration_sec: durationSec }).eq('id', id).select('id');
   if (upd.error) throw new Error(upd.error.message);
+  // Cero filas: la borraron mientras se confirmaba.
+  if ((upd.data ?? []).length === 0) return dropOrphan(db, row.audio_path);
   return 'ready';
 }
 
