@@ -45,29 +45,34 @@ test('si no hay conexión, «Cerrar sesión» avisa que la sesión sigue abierta
   await expect(button).toBeEnabled();
 });
 
-test('otro sitio no puede cerrar la sesión: el preflight no lo autoriza', async ({ page, context, request, baseURL }) => {
-  const target = `${baseURL}/api/fede/login`;
-  // La pregunta que hace el navegador antes de un DELETE desde otro origen.
-  const preflight = await request.fetch(target, {
-    method: 'OPTIONS',
-    headers: { Origin: 'https://otro.example', 'Access-Control-Request-Method': 'DELETE' },
-  });
-  expect(Object.keys(preflight.headers()).filter((h) => h.startsWith('access-control-'))).toEqual([]);
+test.describe('desde otro sitio', () => {
+  // Un sitio ajeno no trae nuestra CSP: sin esto, la política de la página frenaría el pedido y no se probaría el preflight.
+  test.use({ bypassCSP: true });
 
-  await loginAsFede(context, baseURL!);
-  // 127.0.0.1 y localhost son el mismo servidor, pero para el navegador son sitios distintos.
-  await page.goto(`${baseURL!.replace('localhost', '127.0.0.1')}/sin-acceso`);
-  const attempt = (method: string, mode: RequestMode) =>
-    page.evaluate(
-      ([url, m, md]) =>
-        fetch(url, { method: m, mode: md as RequestMode, credentials: 'include' }).then(
-          () => 'llegó',
-          () => 'bloqueado',
-        ),
-      [target, method, mode],
-    );
-  expect(await attempt('GET', 'no-cors')).toBe('llegó'); // Control: la red entre los dos orígenes anda.
-  expect(await attempt('DELETE', 'cors')).toBe('bloqueado');
-  expect(await attempt('DELETE', 'no-cors')).toBe('bloqueado');
-  expect((await context.cookies(baseURL)).map((c) => c.name)).toContain(ADMIN_COOKIE);
+  test('otro sitio no puede cerrar la sesión: el preflight no lo autoriza', async ({ page, context, request, baseURL }) => {
+    const target = `${baseURL}/api/fede/login`;
+    // La pregunta que hace el navegador antes de un DELETE desde otro origen.
+    const preflight = await request.fetch(target, {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://otro.example', 'Access-Control-Request-Method': 'DELETE' },
+    });
+    expect(Object.keys(preflight.headers()).filter((h) => h.startsWith('access-control-'))).toEqual([]);
+
+    await loginAsFede(context, baseURL!);
+    // 127.0.0.1 y localhost son el mismo servidor, pero para el navegador son sitios distintos.
+    await page.goto(`${baseURL!.replace('localhost', '127.0.0.1')}/sin-acceso`);
+    const attempt = (method: string, mode: RequestMode) =>
+      page.evaluate(
+        ([url, m, md]) =>
+          fetch(url, { method: m, mode: md as RequestMode, credentials: 'include' }).then(
+            () => 'llegó',
+            () => 'bloqueado',
+          ),
+        [target, method, mode],
+      );
+    expect(await attempt('GET', 'no-cors')).toBe('llegó'); // Control: la red entre los dos orígenes anda.
+    expect(await attempt('DELETE', 'cors')).toBe('bloqueado');
+    expect(await attempt('DELETE', 'no-cors')).toBe('bloqueado');
+    expect((await context.cookies(baseURL)).map((c) => c.name)).toContain(ADMIN_COOKIE);
+  });
 });
