@@ -45,7 +45,7 @@ export function FedeInbox() {
       {state.kind === 'ready' && state.notes.length > 0 && (
         <ul className="flex flex-col gap-3">
           {state.notes.map((n) => (
-            <li key={n.id} className="rounded-2xl border-t-8 border-t-sage-edge bg-sage p-4">
+            <li key={n.id} className="rise rounded-2xl border-t-8 border-t-sage-edge bg-sage p-4">
               <p className="whitespace-pre-wrap break-words leading-relaxed">{n.content}</p>
               <p className="mt-2 text-sm text-muted">{when(n.created_at)}</p>
             </li>

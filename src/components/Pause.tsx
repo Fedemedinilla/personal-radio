@@ -45,7 +45,7 @@ export function Pause() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="appear flex flex-col gap-6">
       <header className="flex flex-col gap-2 pt-2">
         <h1 className="flex items-center gap-2 font-serif text-3xl font-semibold tracking-tight">
           <IconPause size={28} className="text-leaf" />
@@ -123,7 +123,7 @@ function Breathing({ mode, onStop }: { mode: SessionMode; onStop: (completed: bo
   const open = motion ? b.open : STILL_OPEN;
 
   return (
-    <div className="flex min-h-[calc(100dvh-11rem-var(--mini-player-space,0rem))] flex-col items-center justify-between gap-6 text-center">
+    <div className="appear flex min-h-[calc(100dvh-11rem-var(--mini-player-space,0rem))] flex-col items-center justify-between gap-6 text-center">
       <p className="pt-2 text-sm text-muted">
         {MODE_LABEL[mode]} · quedan <span className="tabular-nums">{formatRemaining(b.remainingMs)}</span>
       </p>
@@ -131,7 +131,10 @@ function Breathing({ mode, onStop }: { mode: SessionMode; onStop: (completed: bo
       <div className="flex flex-col items-center gap-8">
         <PlantRing open={open} />
         <p role="status" aria-live="polite" className="min-h-16 font-serif text-2xl font-semibold text-leaf-deep">
-          {b.phase.label}
+          {/* Con key, cada indicación nueva aparece de a poco en vez de reemplazar a la otra de golpe. */}
+          <span key={b.phase.label} className="appear block">
+            {b.phase.label}
+          </span>
         </p>
       </div>
 

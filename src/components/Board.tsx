@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { NOTE_COLORS, NOTE_MAX_LENGTH, type BoardNote, type NoteColor, type NoteUpdateInput } from '@/lib/types';
-import { prefersMotion } from '@/lib/motion';
+import { fadeOut, glide, layoutOf, prefersMotion, type Layout } from '@/lib/motion';
 import { isNightTime, nightKey } from '@/lib/night';
 import { IconCheck, IconLeaf, IconMic } from './icons';
 import { FernFrond, SeedSprout } from './illustrations';
@@ -91,6 +91,16 @@ export function Board() {
     setNightOpen(false);
   }, []);
   const fallKey = useRef(0);
+  // Cuando una nota entra o sale, las demás se deslizan a su lugar nuevo en vez de saltar.
+  const board = useRef<HTMLDivElement>(null);
+  const before = useRef<Layout | null>(null);
+  const keepLayout = () => {
+    before.current = layoutOf(board.current?.querySelectorAll<HTMLElement>('[data-note]') ?? []);
+  };
+  useLayoutEffect(() => {
+    if (before.current) glide(before.current);
+    before.current = null;
+  }, [notes]);
 
   // Al marcar una nota como hecha cae una hoja desde el botón. Con «Reducir
   // movimiento» no se agrega: sin animación no habría animationend que la saque.
@@ -132,6 +142,7 @@ export function Board() {
         method: 'POST',
         body: JSON.stringify({ content, color }),
       });
+      keepLayout();
       setNotes((prev) => [note, ...prev]);
       return true;
     } catch (e) {
@@ -158,6 +169,7 @@ export function Board() {
   async function update(id: string, change: NoteUpdateInput) {
     const before = notes;
     setError(null);
+    keepLayout();
     setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...change } : n)));
     try {
       const { note } = await api<{ note: BoardNote }>(`/api/notes/${id}`, {
@@ -174,6 +186,7 @@ export function Board() {
   async function remove(id: string) {
     const before = notes;
     setError(null);
+    keepLayout();
     setNotes((prev) => prev.filter((n) => n.id !== id));
     try {
       await api<null>(`/api/notes/${id}`, { method: 'DELETE' });
@@ -189,7 +202,7 @@ export function Board() {
   return (
     <>
     {/* Con la pantalla de noche abierta, el tablero de atrás queda fuera de foco y del lector de pantalla. */}
-    <div className="flex flex-col gap-6" inert={nightOpen}>
+    <div ref={board} className="flex flex-col gap-6" inert={nightOpen}>
       <header className="relative pt-2">
         <FernFrond className="absolute -top-5 right-0 h-24 w-auto text-moss opacity-70" />
         <FernFrond className="absolute -top-3 right-9 h-[4.5rem] w-auto -scale-x-100 text-leaf opacity-40" late />
@@ -308,7 +321,7 @@ function Composer({
   }
 
   return (
-    <form onSubmit={submit} className={`flex flex-col rounded-2xl border-t-8 p-4 shadow-sm ${NOTE_STYLES[color].card}`}>
+    <form onSubmit={submit} className={`soft flex flex-col rounded-2xl border-t-8 p-4 shadow-sm ${NOTE_STYLES[color].card}`}>
       <label htmlFor="new-note" className="sr-only">
         Nota nueva
       </label>
@@ -369,7 +382,7 @@ function ColorPicker({ value, onChange, name }: { value: NoteColor; onChange: (c
           />
           <span
             aria-hidden
-            className={`size-7 rounded-full border border-ink/15 ${NOTE_STYLES[c].dot} peer-checked:ring-2 peer-checked:ring-leaf peer-checked:ring-offset-2 peer-focus-visible:ring-2 peer-focus-visible:ring-leaf-deep`}
+            className={`soft size-7 rounded-full border border-ink/15 ${NOTE_STYLES[c].dot} peer-checked:ring-2 peer-checked:ring-leaf peer-checked:ring-offset-2 peer-focus-visible:ring-2 peer-focus-visible:ring-leaf-deep`}
           />
           <span className="sr-only">{NOTE_STYLES[c].label}</span>
         </label>
@@ -392,9 +405,20 @@ function NoteCard({
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const isDone = note.status === 'done';
+  const card = useRef<HTMLLIElement>(null);
+  const leaving = useRef(false);
+
+  // La nota se desvanece antes de cambiar de lista o borrarse. Un segundo toque mientras tanto no cuenta.
+  async function leave(then: () => void) {
+    if (leaving.current) return;
+    leaving.current = true;
+    await fadeOut(card.current);
+    leaving.current = false;
+    then();
+  }
 
   return (
-    <li className={`flex flex-col gap-3 rounded-2xl border-t-8 p-4 shadow-sm ${NOTE_STYLES[note.color].card} ${isDone ? 'opacity-60' : ''}`}>
+    <li ref={card} data-note className={`rise soft flex flex-col gap-3 rounded-2xl border-t-8 p-4 shadow-sm ${NOTE_STYLES[note.color].card} ${isDone ? 'opacity-60' : ''}`}>
       {note.status === 'included' && (
         <span className="flex items-center gap-1.5 self-start rounded-full bg-paper/75 px-3 py-1 text-xs font-semibold">
           <IconMic size={14} className="text-leaf" />
@@ -419,7 +443,7 @@ function NoteCard({
           type="button"
           onClick={(e) => {
             if (!isDone) onDone?.(e.currentTarget.getBoundingClientRect());
-            onUpdate(note.id, { status: isDone ? 'pending' : 'done' });
+            void leave(() => onUpdate(note.id, { status: isDone ? 'pending' : 'done' }));
           }}
           className="flex min-h-11 items-center gap-1.5 rounded-full px-3 font-semibold hover:bg-ink/5"
         >
@@ -443,7 +467,7 @@ function NoteCard({
         <span className="flex-1" />
         {confirming ? (
           <>
-            <button type="button" onClick={() => onRemove(note.id)} className="min-h-11 rounded-full px-3 font-semibold text-danger hover:bg-ink/5">
+            <button type="button" onClick={() => void leave(() => onRemove(note.id))} className="min-h-11 rounded-full px-3 font-semibold text-danger hover:bg-ink/5">
               Sí, borrar
             </button>
             <button type="button" onClick={() => setConfirming(false)} className="min-h-11 rounded-full px-3 hover:bg-ink/5">

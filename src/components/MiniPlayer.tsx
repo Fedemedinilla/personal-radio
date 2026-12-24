@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useRef } from 'react';
+import { fadeOut } from '@/lib/motion';
 import { showsMiniPlayer } from '@/lib/player';
 import { tabForPath } from '@/lib/tabs';
 import { IconClose, IconPauseBars, IconPlay } from './icons';
@@ -11,6 +13,7 @@ import { usePlayer, usePlayerState } from './PlayerProvider';
 /** Fuera de Radio, lo que suena: pausar o seguir, volver a Radio y, en pausa, cerrarla (ver showsMiniPlayer). */
 export function MiniPlayer() {
   const player = usePlayer();
+  const bar = useRef<HTMLElement>(null);
   const visible = usePlayerState(showsMiniPlayer);
   const track = usePlayerState((s) => s.track);
   const status = usePlayerState((s) => s.status);
@@ -25,14 +28,17 @@ export function MiniPlayer() {
     </>
   );
   const labelStyle = 'flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-xl px-2';
-  const close = () => {
+  const close = async () => {
+    await fadeOut(bar.current);
+    // Si mientras tanto volvió a sonar, por ejemplo desde los auriculares, se queda.
+    if (player.getState().status === 'playing') return;
     player.dismiss();
     // El botón desaparece: el foco pasa a la pestaña actual en vez de volver al principio de la página.
     document.querySelector<HTMLElement>('.tab-bar [aria-current="page"]')?.focus({ preventScroll: true });
   };
 
   return (
-    <section aria-label="Lo que estás escuchando" className="mini-player border-t border-ink/10 bg-fern text-ink">
+    <section ref={bar} aria-label="Lo que estás escuchando" className="rise mini-player border-t border-ink/10 bg-fern text-ink">
       <div className="mx-auto flex min-h-14 max-w-md items-center gap-2 px-3 py-1">
         <button
           type="button"

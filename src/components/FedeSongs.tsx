@@ -186,7 +186,7 @@ export function FedeSongs() {
       {state.kind === 'ready' && state.songs.length > 0 && (
         <ol className="flex flex-col gap-2">
           {state.songs.map((song, i) => (
-            <li key={song.id} className="flex items-center gap-2 rounded-2xl bg-fern/60 p-3">
+            <li key={song.id} className="rise flex items-center gap-2 rounded-2xl bg-fern/60 p-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{song.title}</p>
                 <p className="text-sm text-muted">
