@@ -9,6 +9,7 @@ La app está publicada en https://personal-radio-tau.vercel.app con las 5 claves
 | Deploy de `main` (`89dd111`) | Status `Vercel` en success, 24/12 a las 03:58 de Buenos Aires | `gh api repos/Fedemedinilla/personal-radio/commits/89dd111/status` |
 | Se entra con el link y `/fede` abre con su PIN | Anda | Lo probó Federico |
 | GET sin la llave: 200 en `/` y `/fede`, 401 en `/api/episodes`, `/api/notes` y `/api/songs` | Los cinco dieron lo esperado, el 24/12 | Los corrió Federico desde su computadora. La red de la sesión del 24/12 rechaza `personal-radio-tau.vercel.app` |
+| «Tus canciones» en Radio | Aparecen las 9 que subió Federico y todas suenan, el 24/12 | Lo probó Federico desde la computadora, entrando con el link |
 
 Para repetir los GET, desde cualquier terminal (son GET, sin la llave):
 
@@ -18,7 +19,7 @@ for p in / /fede /api/episodes /api/notes /api/songs; do
 done
 ```
 
-- **Un 401 no prueba que la ruta exista.** Sin la cookie, `src/proxy.ts` contesta 401 a cualquier dirección que empiece con `/api/`, salvo las dos públicas. El 401 confirma que la puerta anda. Que `GET /api/songs` conteste de verdad se ve entrando con el link.
+- **Un 401 no prueba que la ruta exista.** Sin la cookie, `src/proxy.ts` contesta 401 a cualquier dirección que empiece con `/api/`, salvo las dos públicas. El 401 confirma que la puerta anda. `GET /api/songs` quedó confirmada aparte: la lista de Radio sale de esa ruta y cargó.
 - **`deployments` de GitHub sigue en 0** aunque la app esté publicada. Para saber si un commit se publicó, mirá el status `Vercel` del commit.
 
 ### Decisiones
@@ -77,7 +78,7 @@ Lo que cambia para quien siga:
   - los buckets `episodes-audio` y `songs-audio` son privados, solo `audio/mpeg` y hasta 20 MB.
 - **Ojo con las versiones:** la base registró cada migración con la hora en que se aplicó (`20261222051345` a `20261222051626`), no con la del nombre del archivo. No uses `supabase db push` sin reparar antes ese historial: querría aplicarlas otra vez.
 - **La red de esa sesión llegaba a Supabase y a Vercel.** La del 24/12 no llega a la app publicada. No hay conector de Vercel: esa parte la hace Federico desde el navegador.
-- **Falta:** la primera canción y la prueba en el iPhone. Vercel quedó conectado el 24/12, con los GET en producción hechos.
+- **Falta:** el primer episodio y la prueba en el iPhone. Las canciones ya están cargadas. Vercel quedó conectado el 24/12, con los GET en producción hechos.
 - **Plan nuevo:** manejar la radio por voz, en `docs/plan-voz.md`. voz-1 está mergeado (#37); el resto arranca después del 25/12.
 
 ### Decisiones
@@ -223,7 +224,7 @@ Para usar el botón, Federico carga (nunca por el chat):
 - en Vercel, `GITHUB_TOKEN` (fine-grained, solo este repo, solo `actions:write`) y `GITHUB_REPO` (`dueño/personal-radio`), que lee la ruta (`src/app/api/fede/episode/route.ts:16`);
 - en los Secrets de GitHub, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY` y `GEMINI_API_KEY`.
 
-[SIN VERIFICAR] El disparo real contra la API de GitHub: los tests usan respuestas armadas a mano. [SIN VERIFICAR] Todavía nada corrió contra Claude, Gemini, Supabase ni Open-Meteo reales.
+[SIN VERIFICAR] El disparo real contra la API de GitHub: los tests usan respuestas armadas a mano. [SIN VERIFICAR] El episodio todavía no corrió contra Claude, Gemini, Supabase ni Open-Meteo reales. Las canciones sí andan con el Supabase real desde el 24/12.
 
 ## Archivos tocados
 
@@ -332,7 +333,7 @@ Lo hace la próxima sesión, con el plan aprobado por Federico (un PR por paso, 
 8. **radio-5, dato curioso desde Wikipedia.** Mergeado (#29, 2efba12): `src/lib/wikipedia.ts`, con el tema de `topics` o uno de `GENERIC_TOPICS`. Sin artículo, el bloque se saltea. `PROMPT_VERSION` es `episode@2`.
 9. **radio-6, efemérides desde Wikipedia.** Mergeado (#30, 3592484): `src/lib/onthisday.ts`, con un filtro de hechos pesados que mira también las páginas enteras. Hasta cinco hechos y `PROMPT_VERSION` `episode@3`.
 10. **radio-7, noticias livianas: descartado por ahora** (decisión 17). No lleva código.
-11. **radio-8, Tus canciones** (decisión 18): mergeado (#32, b498ade), con la CI de la rama base en verde (app, db y e2e). Sigue en «pr» en el mapa: hay deploy, pero falta ver que `GET /api/songs` conteste en producción. Cuando esté la migración 6 en la base, Federico baja cada canción de Suno en MP3 y la sube desde `/fede`. Listo cuando una canción subida suena en Radio desde el iPhone.
+11. **radio-8, Tus canciones** (decisión 18): hecho. Mergeado (#32, b498ade) y probado en producción el 24/12: Federico subió 9 canciones desde `/fede` y todas suenan en Radio desde la computadora. Falta escucharlas en el iPhone, que va en diseno-6.
 
 Lo hace una sesión, solo si Federico lo pide:
 
@@ -340,19 +341,19 @@ Lo hace una sesión, solo si Federico lo pide:
 
 ## Riesgos y dudas abiertas
 
-- Hay deploy desde el 24/12 y los GET sin la llave dan lo esperado. Falta ver las rutas de la API contestando con la llave. Ver «Deploy en Vercel», arriba.
+- Hay deploy desde el 24/12 y los GET sin la llave dan lo esperado. Con la llave, las canciones cargan y suenan. Falta ver un episodio. Ver «Deploy en Vercel», arriba.
 - La bienvenida y el modo noche guardan su «Ahora no» en localStorage. En navegación privada vuelven a aparecer, y es a propósito.
 
 ## Afirmaciones sin verificar
 
-- [SIN VERIFICAR] Que la CSP de #43 deje sonar el audio y subir canciones en iOS real y contra el Supabase real.
+- [SIN VERIFICAR] Que la CSP de #43 deje sonar el audio y subir canciones en iOS real. En la computadora, contra el Supabase real, anda desde el 24/12.
 - [SIN VERIFICAR] Que con la pantalla bloqueada la canción siguiente arranque sola (#37). Los e2e corren en Chromium.
 - [SIN VERIFICAR] Que borrar de Storage un archivo inexistente no dé error (#40).
 
 - [SIN VERIFICAR] Si iOS pasa la cookie de Safari a la app instalada. Si no la pasa, entra `/sin-acceso`.
 - [SIN VERIFICAR] El Wake Lock de Pausa en un iPhone real. Solo se probó una versión simulada.
 - [SIN VERIFICAR] Los nombres del menú de Safari en español: «Compartir» y «Agregar a inicio».
-- [SIN VERIFICAR] Que la subida firmada de Storage acepte el PUT del navegador sin la cabecera `apikey`. Los tests usan un Storage falso (`tests/songs.test.ts`, `e2e/songs.spec.ts`); se confirma con la primera canción real.
+- Confirmado el 24/12: la subida firmada de Storage acepta el PUT del navegador sin la cabecera `apikey`. Las 9 canciones subieron así.
 - [SIN VERIFICAR] La forma de las respuestas guardadas de Open-Meteo (`tests/fixtures/open-meteo/`): las armé a mano. Hay que compararlas con una llamada real antes del pipeline.
 
 ## Mapa del roadmap
@@ -360,6 +361,6 @@ Lo hace una sesión, solo si Federico lo pide:
 - Archivo: `roadmap-2026/mapas/personal-radio/mapa-roadmap.html`.
 - Artefacto: https://claude.ai/artifact/TA9Sa2ZnUR8TjG2nYveKZT
 - Pasos que pasaron a verde: diseno-1 a diseno-5 y diseno-7, bienestar-1 a bienestar-4, y radio-2 a radio-6.
-- Al 24/12, con el PR del deploy: 29 hechos, 1 en PR (radio-8), 2 en espera y 10 pendientes. Suma base-6, la conexión de Vercel.
+- Al 24/12, con las canciones probadas: 30 hechos, 2 en espera y 10 pendientes. Suman base-6, la conexión de Vercel, y radio-8.
 - Antes, en la rama base de roadmap-2026 (`cfc62b1`): 21 hechos, 1 en PR (radio-8, que espera el deploy), 2 en espera (radio-1, las listas; radio-7, sin noticias) y 5 pendientes (diseno-6 y después-1 a después-4).
 - PRs del mapa: Fedemedinilla/roadmap-2026#66 a #73, más #81, #85, #86 y #88 a #92, todos mergeados (#82 a #84 y #87 son de otro repo). Después, #99 (radio-6 y radio-7) y #107 (radio-8), también mergeados.
