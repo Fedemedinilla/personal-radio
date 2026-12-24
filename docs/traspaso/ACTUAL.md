@@ -8,9 +8,9 @@ La app está publicada en https://personal-radio-tau.vercel.app con las 5 claves
 |---|---|---|
 | Deploy de `main` (`89dd111`) | Status `Vercel` en success, 24/12 a las 03:58 de Buenos Aires | `gh api repos/Fedemedinilla/personal-radio/commits/89dd111/status` |
 | Se entra con el link y `/fede` abre con su PIN | Anda | Lo probó Federico |
-| GET sin la llave: 200 en `/` y `/fede`, 401 en `/api/episodes`, `/api/notes` y `/api/songs` | [SIN VERIFICAR] desde una sesión | La red de la sesión del 24/12 rechaza `personal-radio-tau.vercel.app` |
+| GET sin la llave: 200 en `/` y `/fede`, 401 en `/api/episodes`, `/api/notes` y `/api/songs` | Los cinco dieron lo esperado, el 24/12 | Los corrió Federico desde su computadora. La red de la sesión del 24/12 rechaza `personal-radio-tau.vercel.app` |
 
-Para cerrar la última fila, desde cualquier terminal (son GET, sin la llave):
+Para repetir los GET, desde cualquier terminal (son GET, sin la llave):
 
 ```bash
 for p in / /fede /api/episodes /api/notes /api/songs; do
@@ -77,7 +77,7 @@ Lo que cambia para quien siga:
   - los buckets `episodes-audio` y `songs-audio` son privados, solo `audio/mpeg` y hasta 20 MB.
 - **Ojo con las versiones:** la base registró cada migración con la hora en que se aplicó (`20261222051345` a `20261222051626`), no con la del nombre del archivo. No uses `supabase db push` sin reparar antes ese historial: querría aplicarlas otra vez.
 - **La red de esa sesión llegaba a Supabase y a Vercel.** La del 24/12 no llega a la app publicada. No hay conector de Vercel: esa parte la hace Federico desde el navegador.
-- **Falta:** los GET en producción, la primera canción y la prueba en el iPhone. Vercel quedó conectado el 24/12.
+- **Falta:** la primera canción y la prueba en el iPhone. Vercel quedó conectado el 24/12, con los GET en producción hechos.
 - **Plan nuevo:** manejar la radio por voz, en `docs/plan-voz.md`. voz-1 está mergeado (#37); el resto arranca después del 25/12.
 
 ### Decisiones
@@ -340,7 +340,7 @@ Lo hace una sesión, solo si Federico lo pide:
 
 ## Riesgos y dudas abiertas
 
-- Hay deploy desde el 24/12, pero ninguna sesión pudo hacer los GET en producción todavía. Ver «Deploy en Vercel», arriba.
+- Hay deploy desde el 24/12 y los GET sin la llave dan lo esperado. Falta ver las rutas de la API contestando con la llave. Ver «Deploy en Vercel», arriba.
 - La bienvenida y el modo noche guardan su «Ahora no» en localStorage. En navegación privada vuelven a aparecer, y es a propósito.
 
 ## Afirmaciones sin verificar
