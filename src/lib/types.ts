@@ -159,6 +159,13 @@ export interface TopicFact {
   article: WikiArticle;
 }
 
+/** Bloque 4, cuando no queda una recomendación de Federico sin usar (src/lib/documentary.ts). */
+export interface DocumentaryPick {
+  /** El tema de `topics` con el que se buscó; null si salió de la lista genérica. */
+  topic: Pick<Topic, 'id' | 'topic'> | null;
+  article: WikiArticle;
+}
+
 export interface EpisodeSources {
   /** YYYY-MM-DD, el día en que sale el episodio. */
   date: string;
@@ -174,6 +181,8 @@ export interface EpisodeSources {
   /** Bloque 5: hasta cinco hechos livianos; vacío si Wikipedia no trajo nada. */
   onThisDay: OnThisDayEvent[];
   recommendation: Pick<Recommendation, 'id' | 'kind' | 'title' | 'note'> | null;
+  /** Con un documental, recommendation es null: el bloque 4 lleva uno solo. */
+  documentary: DocumentaryPick | null;
   /** settings.context_md, el contexto personal que carga Federico. */
   context: string;
 }

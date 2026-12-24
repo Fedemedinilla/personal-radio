@@ -34,6 +34,16 @@ done
 3. Cargar las 4 claves en los Secrets de GitHub.
 4. Hacer la prueba en el iPhone (`docs/prueba-iphone.md`).
 
+## Documentales en el episodio (radio-7, 24/12/2026)
+
+- **Qué hace:** cuando no queda una recomendación de Federico sin usar, el episodio trae un documental de Wikipedia en español (`src/lib/documentary.ts`). Claude lee los resultados y elige, pide otra búsqueda o corta, hasta tres vueltas.
+- **Por qué hace falta que lea:** el 24/12 Federico corrió la búsqueda sola desde su computadora. «medieval» trajo «Der ewige Jude», que es propaganda nazi.
+- **Sin migración:** usa la tarea `episode-script` del registro de gasto, con `documentary@1` como versión del prompt, y cuenta para el mismo tope por episodio.
+- [SIN VERIFICAR] La elección contra Claude real y el pedido con introducciones (`generator=search`): la red de la sesión no llega a Wikipedia. Se confirma en la primera corrida real.
+- **TMDB, frenado:** sus términos, según una cita de terceros (el texto oficial no se pudo abrir), no dejan usar los datos en apps con IA.
+
+En la pregunta de cómo filtrar los documentales se decidió por: un paso donde Claude lee los resultados y busca de nuevo si hace falta (Federico, 24/12/2026).
+
 ## Noche del 22/12/2026: auditoría, reproductor único y guía
 
 Mergeados por el Manager con el OK de Federico el 22/12, con Squash. En la base real no se aplicó nada. Las seis ramas de código se probaron juntas antes: 451 tests unitarios, 72 e2e y 179 pgTAP.
