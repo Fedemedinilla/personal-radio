@@ -12,6 +12,7 @@ import { EPISODE_TIMEZONE } from '@/lib/episode-date';
 import { describeError, runEpisode, type EpisodeOptions } from '@/lib/episode-pipeline';
 import { createLedgerStores } from '@/lib/ledger';
 import { fetchOnThisDay } from '@/lib/onthisday';
+import { wikidataPremieres } from '@/lib/premieres';
 import { fetchWeather } from '@/lib/weather';
 import { fetchArticle } from '@/lib/wikipedia';
 
@@ -61,6 +62,7 @@ async function main(): Promise<void> {
       article: (topic) => fetchArticle(topic, fetch, log),
       onThisDay: (date) => fetchOnThisDay(date, fetch, log),
       documentaries: wikipediaDocumentaries(),
+      premieres: wikidataPremieres(),
       now: () => new Date(),
       log,
     },

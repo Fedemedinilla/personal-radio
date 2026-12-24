@@ -5,6 +5,7 @@ import { findDocumentary, type DocumentarySource } from './documentary';
 import { isEpisodeDate, nextEpisodeDate } from './episode-date';
 import { buildEpisodePrompt, PROMPT_VERSION, retryMessage } from './episode-prompt';
 import { fetchSources } from './episode-sources';
+import { findPremiere, type PremiereSource } from './premieres';
 import { dialogueWords, EPISODE_WORDS, lengthVerdict, scriptPayloadSchema } from './script';
 import type { EpisodeSources, OnThisDayEvent, ScriptPayload, WeatherDay, WikiArticle } from './types';
 import { VoiceError } from './voice';
@@ -37,6 +38,8 @@ export interface EpisodeDeps {
   onThisDay: (date: string) => Promise<OnThisDayEvent[]>;
   /** De dónde salen los documentales: Wikipedia (wikipediaDocumentaries). */
   documentaries: DocumentarySource;
+  /** De dónde salen los estrenos: Wikidata y Wikipedia (wikidataPremieres). */
+  premieres: PremiereSource;
   now: () => Date;
   log: (line: string) => void;
 }
@@ -243,6 +246,9 @@ async function publish(
         : null,
     ],
   ];
+  if (sources.premiere) {
+    steps.push(['estreno', db.from('recommendations').insert({ kind: 'film', title: sources.premiere.title, note: null, used_at: now })]);
+  }
   for (const [name, step] of steps) {
     if (!step) continue;
     const { error: stepError, status: stepStatus } = await step;
@@ -265,11 +271,12 @@ export async function runEpisode(deps: EpisodeDeps, opts: EpisodeOptions): Promi
   deps.log('[1/5] Fetching sources...');
   const jobId = randomUUID();
   const log = sourcesLog(deps.log);
+  const review = { gateway: deps.gateway, task: EPISODE_TASK, jobId, log };
   const sources = await fetchSources(
     {
       ...deps,
-      findDocumentary: (theme, used) =>
-        findDocumentary({ gateway: deps.gateway, source: deps.documentaries, task: EPISODE_TASK, jobId, log }, theme, used),
+      findDocumentary: (theme, used) => findDocumentary({ ...review, source: deps.documentaries }, theme, used),
+      findPremiere: (day, used) => findPremiere({ ...review, source: deps.premieres }, day, used),
       log,
     },
     date,
