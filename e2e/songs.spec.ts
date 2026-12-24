@@ -56,6 +56,71 @@ test('con canciones: la lista, play y al terminar pasa sola a la siguiente, y pa
   expect(await page.locator('audio').evaluate((a: HTMLAudioElement) => a.src)).toContain('__cancion-2.mp3');
 });
 
+test.describe('los mandos de las canciones', () => {
+  const MANY = Array.from({ length: 9 }, (_, i) => ({ ...SONGS[0], id: `s${i + 1}`, title: `Tema ${i + 1}`, duration_sec: 180, audio_url: `http://localhost:3100/__cancion-${i + 1}.mp3` }));
+  const src = (page: Page) => page.locator('audio').evaluate((a: HTMLAudioElement) => a.src);
+  const slider = (page: Page) => page.getByRole('slider', { name: 'Posición de la canción' });
+
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/episodes', (r) => r.fulfill({ json: { episodes: [] } }));
+    await page.route('**/api/songs', (r) => r.fulfill({ json: { songs: MANY } }));
+    await serveSample(page);
+    await enterAsElla(page, '/radio');
+  });
+
+  test('siguiente y anterior cambian de canción, y en la última no hay siguiente', async ({ page }) => {
+    await page.getByRole('button', { name: 'Escuchar Tema 8' }).click();
+    await page.getByRole('button', { name: 'Canción siguiente' }).click();
+    await expect(page.getByRole('button', { name: 'Pausar Tema 9' })).toBeVisible();
+    expect(await src(page)).toContain('__cancion-9.mp3');
+    await expect(page.getByRole('button', { name: 'Canción siguiente' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Canción anterior' }).click();
+    await expect(page.getByRole('button', { name: 'Pausar Tema 8' })).toBeVisible();
+    await page.getByRole('button', { name: 'Poner la canción en pausa' }).click();
+    await expect(page.getByRole('button', { name: 'Escuchar Tema 8' })).toBeVisible();
+  });
+
+  test('la barra avanza sola, y al arrastrarla el audio salta recién al soltar', async ({ page }) => {
+    await page.getByRole('button', { name: 'Escuchar Tema 1' }).click();
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', '0:01 de 0:03');
+    await page.getByRole('button', { name: 'Poner la canción en pausa' }).click();
+    const time = () => page.locator('audio').evaluate((a: HTMLAudioElement) => a.currentTime);
+    const before = await time();
+    const box = (await slider(page).boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + 8, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.8, y, { steps: 4 });
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', '0:02 de 0:03');
+    expect(await time()).toBe(before);
+    await page.mouse.up();
+    await expect.poll(time).toBeGreaterThan(2.2);
+    // Con el teclado también se mueve.
+    await slider(page).press('Home');
+    await expect.poll(time).toBe(0);
+  });
+
+  test('los mandos están a la vista con la lista larga, no tapan el foco y se tocan con 44 px', async ({ page }) => {
+    const controls = page.getByRole('group', { name: 'Mandos de tus canciones' });
+    await expect(controls).toBeInViewport({ ratio: 1 });
+    const tabs = (await page.getByRole('navigation').boundingBox())!;
+    const panel = (await controls.boundingBox())!;
+    expect(panel.y + panel.height).toBeLessThanOrEqual(tabs.y);
+    for (const name of ['Canción anterior', 'Poner la canción', 'Canción siguiente']) {
+      const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByRole('button', { name: 'Escuchar Tema 1' }).focus();
+    for (let i = 2; i <= 9; i++) {
+      await page.keyboard.press('Tab');
+      const row = page.getByRole('button', { name: `Escuchar Tema ${i}` });
+      await expect(row).toBeFocused();
+      const box = (await row.boundingBox())!;
+      expect(box.y + box.height, `Tema ${i}`).toBeLessThanOrEqual((await controls.boundingBox())!.y);
+    }
+  });
+});
+
 test('/fede: subir un MP3 en tres pasos, verlo en la lista y pasa axe', async ({ page, context, baseURL }) => {
   await loginAsFede(context, baseURL!);
   const steps: string[] = [];

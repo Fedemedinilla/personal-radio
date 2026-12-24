@@ -2,10 +2,11 @@
 
 import { useEffect, useLayoutEffect } from 'react';
 import { isSameTrack, trackKey, type Track } from '@/lib/player';
-import { formatTime, SEEK_STEP_SEC } from '@/lib/radio';
+import { SEEK_STEP_SEC } from '@/lib/radio';
 import { IconPauseBars, IconPlay, IconSkip } from './icons';
 import { PlayerError } from './PlayerError';
 import { usePlayer, usePlayerState } from './PlayerProvider';
+import { SeekBar } from './SeekBar';
 
 /** El reproductor del episodio (SPEC §5.1): los mandos y la posición. El <audio> está en PlayerProvider. */
 export function RadioPlayer({ track }: { track: Track }) {
@@ -34,21 +35,7 @@ export function RadioPlayer({ track }: { track: Track }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <input
-        type="range"
-        min={0}
-        max={total || 1}
-        step={1}
-        value={Math.min(time, total || 1)}
-        onChange={(e) => seekTo(Number(e.currentTarget.value))}
-        aria-label="Posición del episodio"
-        aria-valuetext={`${formatTime(time)} de ${formatTime(total)}`}
-        className="h-11 w-full cursor-pointer accent-leaf"
-      />
-      <div className="flex justify-between text-[13px] text-muted tabular-nums">
-        <span>{formatTime(time)}</span>
-        <span>{formatTime(total)}</span>
-      </div>
+      <SeekBar label="Posición del episodio" time={time} total={total} onSeek={seekTo} />
       <div className="flex items-center justify-between">
         <button type="button" onClick={player.cycleRate} aria-label={`Velocidad: ${rate}x`} className="min-h-11 min-w-14 rounded-full bg-fern px-3 font-semibold text-leaf-deep">
           {`${rate}x`}

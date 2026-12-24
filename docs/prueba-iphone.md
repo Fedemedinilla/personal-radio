@@ -96,7 +96,7 @@ Sin `GEMINI_API_KEY` el episodio sale solo escrito, sin audio.
 
 Subí el volumen y desactivá el modo silencio. Desde la app instalada:
 
-- [ ] **E1.** En Radio tocá play en la primera canción de la lista. Suena.
+- [ ] **E1.** En Radio tocá play en la primera canción de la lista. Suena. Abajo de la lista, arrastrá la barra de posición y tocala en otro punto: la canción salta ahí al soltar. Después probá los botones de siguiente y anterior.
 - [ ] **E2.** Pasá a Notas y a Pausa. Sigue sonando, y arriba de las pestañas hay una barrita con el título. Pausá y seguí desde ahí.
 - [ ] **E3.** Volvé a Radio. No se corta.
 - [ ] **E4.** Bloqueá el teléfono. Sigue sonando, y la pantalla bloqueada muestra el título y los mandos. Pausá y seguí desde ahí.

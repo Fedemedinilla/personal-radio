@@ -4,8 +4,8 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { songDurationLabel } from '@/lib/playlist';
 import { fetchSongs, type SongItem } from '@/lib/radio-client';
 import { IconPauseBars, IconPlay } from './icons';
-import { PlayerError } from './PlayerError';
 import { usePlayer, usePlayerState } from './PlayerProvider';
+import { SongControls } from './SongControls';
 
 // «Tus canciones» (radio-8): la playlist que Federico sube desde /fede. Suena en el mismo <audio>
 // que el episodio y al terminar una pasa a la siguiente. Si no hay canciones, la sección no aparece.
@@ -14,7 +14,6 @@ export function RadioSongs() {
   const [songs, setSongs] = useState<SongItem[]>([]);
   const lastSongId = usePlayerState((s) => s.lastSongId);
   const playingId = usePlayerState((s) => (s.track?.kind === 'song' && s.status === 'playing' ? s.track.id : null));
-  const failedId = usePlayerState((s) => (s.track?.kind === 'song' && s.status === 'error' ? s.track.id : null));
 
   useEffect(() => {
     let alive = true;
@@ -39,6 +38,7 @@ export function RadioSongs() {
 
   const current = songs.find((s) => s.view.id === lastSongId) ?? songs[0];
   if (!current) return null;
+  const tracks = songs.map((s) => s.track);
 
   return (
     <section aria-labelledby="tus-canciones" className="flex flex-col gap-3 rounded-2xl border-t-8 border-t-sage-edge bg-sage px-4 py-5">
@@ -56,10 +56,10 @@ export function RadioSongs() {
                 type="button"
                 onClick={() => {
                   if (playing) player.pause();
-                  else player.playSong(songs.map((item) => item.track), s.id);
+                  else player.playSong(tracks, s.id);
                 }}
                 aria-current={active ? 'true' : undefined}
-                className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${active ? 'bg-paper/80' : 'active:bg-paper/60'}`}
+                className={`song-row flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${active ? 'bg-paper/80' : 'active:bg-paper/60'}`}
               >
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-leaf text-paper" aria-hidden>
                   {playing ? <IconPauseBars size={18} /> : <IconPlay size={18} />}
@@ -75,7 +75,7 @@ export function RadioSongs() {
           );
         })}
       </ol>
-      {songs.some((s) => s.view.id === failedId) && <PlayerError />}
+      <SongControls songs={tracks} song={current.track} />
     </section>
   );
 }
