@@ -160,6 +160,18 @@ export function IconSkip({ forward = false, ...props }: IconProps & { forward?: 
   );
 }
 
+/** Canción anterior: un triángulo contra una barra. Con `forward`, la siguiente. */
+export function IconTrack({ forward = false, ...props }: IconProps & { forward?: boolean }) {
+  return (
+    <Icon {...props}>
+      <g transform={forward ? 'translate(24 0) scale(-1 1)' : undefined}>
+        <path d="M18 6v12l-9-6z" />
+        <path d="M6 6v12" />
+      </g>
+    </Icon>
+  );
+}
+
 /** Cerrar: una cruz. */
 export function IconClose(props: IconProps) {
   return (

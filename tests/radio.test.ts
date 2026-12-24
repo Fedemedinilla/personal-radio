@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampSeek, episodeDateLabel, formatTime, lightPhase, nextSpeed, SPEEDS } from '@/lib/radio';
+import { clampSeek, episodeDateLabel, formatTime, lightPhase, nextSpeed, seekTimeAt, SPEEDS } from '@/lib/radio';
 
 describe('reproductor', () => {
   it('formatea el tiempo como m:ss, y sin datos muestra 0:00', () => {
@@ -16,6 +16,13 @@ describe('reproductor', () => {
     expect(nextSpeed(1.25)).toBe(1.5);
     expect(nextSpeed(1.5)).toBe(1);
     expect(nextSpeed(2)).toBe(1);
+  });
+
+  it('la barra de posición da el segundo del punto tocado, sin salirse de los bordes', () => {
+    expect(seekTimeAt(50, 200, 180)).toBe(45);
+    expect(seekTimeAt(-10, 200, 180)).toBe(0);
+    expect(seekTimeAt(230, 200, 180)).toBe(180);
+    expect(seekTimeAt(10, 0, 180)).toBe(0);
   });
 
   it('±15 s no se pasa del principio ni del final', () => {

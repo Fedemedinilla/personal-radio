@@ -21,6 +21,11 @@ export function clampSeek(current: number, delta: number, duration: number): num
   return Number.isFinite(duration) ? Math.min(next, duration) : next;
 }
 
+/** El segundo que le toca a un punto de la barra de posición, a `x` px de su comienzo. */
+export function seekTimeAt(x: number, width: number, total: number): number {
+  return width > 0 ? Math.min(Math.max(x / width, 0), 1) * total : 0;
+}
+
 /** «Lunes 18 de enero». */
 export function episodeDateLabel(date: string): string {
   const label = new Intl.DateTimeFormat('es-AR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })

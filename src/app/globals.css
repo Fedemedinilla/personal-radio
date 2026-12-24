@@ -222,3 +222,12 @@ html:has(.tab-bar) {
 .tab-bar {
   padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
 }
+/* Los mandos de «Tus canciones» quedan arriba de las pestañas mientras se recorre la lista. */
+.song-controls {
+  position: sticky;
+  bottom: calc(4.75rem + var(--mini-player-space, 0rem) + env(safe-area-inset-bottom));
+}
+/* La canción que recibe el foco queda arriba de esos mandos. */
+.song-row {
+  scroll-margin-bottom: 11rem;
+}
