@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { GatewayError, ResponseError, type Gateway } from '@fedemedinilla/claude-gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { findDocumentary, type DocumentarySource } from './documentary';
 import { isEpisodeDate, nextEpisodeDate } from './episode-date';
 import { buildEpisodePrompt, PROMPT_VERSION, retryMessage } from './episode-prompt';
 import { fetchSources } from './episode-sources';
@@ -34,6 +35,8 @@ export interface EpisodeDeps {
   article: (topic: string) => Promise<WikiArticle | null>;
   /** Los hechos de un día como hoy (src/lib/onthisday.ts). */
   onThisDay: (date: string) => Promise<OnThisDayEvent[]>;
+  /** De dónde salen los documentales: Wikipedia (wikipediaDocumentaries). */
+  documentaries: DocumentarySource;
   now: () => Date;
   log: (line: string) => void;
 }
@@ -115,9 +118,8 @@ interface Script {
 }
 
 /** Hasta dos vueltas: la segunda lleva lo que falló. Un guion inválido dos veces corta. */
-async function writeScript(deps: EpisodeDeps, sources: EpisodeSources): Promise<Script> {
+async function writeScript(deps: EpisodeDeps, sources: EpisodeSources, jobId: string): Promise<Script> {
   const prompt = buildEpisodePrompt(sources);
-  const jobId = randomUUID();
   let user = prompt.user;
   for (let attempt = 1; ; attempt++) {
     const last = attempt === 2;
@@ -219,17 +221,25 @@ async function publish(
 
   // Recién con el episodio guardado se marcan las notas: si algo falló antes, siguen pendientes.
   const noteIds = [...sources.notes.map((n) => n.id), ...(sources.surprise ? [sources.surprise.id] : [])];
+  const topicIds = [...new Set([sources.topic?.id, sources.documentary?.topic?.id].filter((id) => id !== undefined))];
   const now = deps.now().toISOString();
   const steps: [string, PromiseLike<{ error: { code: string } | null; status: number }> | null][] = [
     [
       'notas',
       noteIds.length > 0 ? db.from('notes').update({ status: 'included', episode_id: episodeId }).in('id', noteIds) : null,
     ],
-    ['tema', sources.topic ? db.from('topics').update({ last_used_at: now }).eq('id', sources.topic.id) : null],
+    ['tema', topicIds.length > 0 ? db.from('topics').update({ last_used_at: now }).in('id', topicIds) : null],
     [
       'recomendación',
       sources.recommendation
         ? db.from('recommendations').update({ used_at: now }).eq('id', sources.recommendation.id)
+        : null,
+    ],
+    // Queda en la lista como ya usado: así no se repite y Federico ve en /fede qué salió.
+    [
+      'documental',
+      sources.documentary
+        ? db.from('recommendations').insert({ kind: 'film', title: sources.documentary.article.title, note: null, used_at: now })
         : null,
     ],
   ];
@@ -253,10 +263,20 @@ export async function runEpisode(deps: EpisodeDeps, opts: EpisodeOptions): Promi
   }
 
   deps.log('[1/5] Fetching sources...');
-  const sources = await fetchSources({ ...deps, log: sourcesLog(deps.log) }, date);
+  const jobId = randomUUID();
+  const log = sourcesLog(deps.log);
+  const sources = await fetchSources(
+    {
+      ...deps,
+      findDocumentary: (theme, used) =>
+        findDocumentary({ gateway: deps.gateway, source: deps.documentaries, task: EPISODE_TASK, jobId, log }, theme, used),
+      log,
+    },
+    date,
+  );
 
   deps.log('[2/5] Writing script...');
-  const script = await writeScript(deps, sources);
+  const script = await writeScript(deps, sources, jobId);
   deps.log(`  guion listo: ${script.words} palabras, ${script.payload.dialogue.length} líneas`);
 
   const audio = await makeAudio(deps, date, script.payload);

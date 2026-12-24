@@ -7,6 +7,7 @@
 import { createClaudeClient, createGateway, jsonLinesLog, systemClock } from '@fedemedinilla/claude-gateway';
 import { createClient } from '@supabase/supabase-js';
 import { buildAudioDeps } from '@/lib/episode-audio';
+import { wikipediaDocumentaries } from '@/lib/documentary';
 import { EPISODE_TIMEZONE } from '@/lib/episode-date';
 import { describeError, runEpisode, type EpisodeOptions } from '@/lib/episode-pipeline';
 import { createLedgerStores } from '@/lib/ledger';
@@ -59,6 +60,7 @@ async function main(): Promise<void> {
       weather: (date) => fetchWeather(date, fetch, log),
       article: (topic) => fetchArticle(topic, fetch, log),
       onThisDay: (date) => fetchOnThisDay(date, fetch, log),
+      documentaries: wikipediaDocumentaries(),
       now: () => new Date(),
       log,
     },

@@ -36,12 +36,13 @@ Son unos 5 minutos, entre 650 y 800 palabras, en castellano rioplatense.
 | 1 | El clima y qué ponerse, con sensación térmica y UV | Open-Meteo, CABA (-34.6037, -58.3816): `apparent_temperature`, `temperature_2m_max/min`, `uv_index_max`, `sunset` |
 | 2 | Sus notas pendientes (solo `author = 'ella'`) | Tablero |
 | 3 | Un dato curioso de un tema que le guste | El tema sale de `topics` (la carga Federico en `/fede`) o, si no hay, de una lista genérica en el código. El dato sale del artículo de Wikipedia en español sobre ese tema (radio-5) |
-| 4 | Una recomendación (canción, libro, peli, lugar) | Tabla `recommendations`, la carga Federico |
+| 4 | Una recomendación (canción, libro, peli, lugar) o un documental | Primero, lo que Federico cargó en `recommendations` y no salió. Si no queda nada sin usar, un documental de Wikipedia en español sobre uno de los `topics` (radio-7) |
 | 5 | Qué pasó un día como hoy, o un dato del día | Feed «un día como hoy» de Wikipedia en español, sin hechos pesados (radio-6) |
 | 5b | Un momento lindo para saborear: una invitación corta a fijarse en algo agradable del día, o un rato de asombro (mirar el cielo al atardecer, una canción) | Claude, con el clima y la hora del atardecer |
 | 6 | El guiño sorpresa al cierre | Notas `author = 'fede'` pendientes |
 
 - Si un bloque no tiene datos, se saltea. El episodio sale igual.
+- **El documental lo elige Claude leyendo los resultados** (`src/lib/documentary.ts`). El código busca en Wikipedia y Claude elige uno, pide otra búsqueda o corta, hasta tres vueltas. Quedan afuera la propaganda, el negacionismo y lo violento. Si ninguno sirve, vuelve la recomendación que hace más que no sale. El elegido queda en `recommendations` como usado, así no se repite.
 - El calendario (D7) es un bloque más, y solo se suma si el interruptor está prendido.
 - Nada del trabajo. Si una nota parece de trabajo, el guion la menciona en una línea, como máximo.
 - Con calor fuerte o UV alto, el bloque 1 dice qué hacer (agua, sombra, horario) sin alarmar.
@@ -146,7 +147,7 @@ Por etapas. Cada etapa cierra con `npm run build` y `npx tsc --noEmit` en verde,
    - **Fuentes reales del episodio** (decidido por Federico el 20/12; el formato de magazine y los 5 minutos no cambian):
      - radio-5: el dato curioso sale de Wikipedia en español, con el tema de `topics` o de una lista genérica.
      - radio-6: las efemérides salen del feed «un día como hoy» de Wikipedia, sin hechos pesados.
-     - radio-7, **sin noticias por ahora** (Federico, 20/12). El feed de Google News lo prohíbe: su `<copyright>` dice que es «solely for the purpose of rendering Google News results within a personal feed reader for personal, non-commercial use. Any other use of the feed is expressly prohibited.» Las otras fuentes tampoco sirven (ver el traspaso). Se retoma si aparece una fuente de noticias que permita este uso.
+     - radio-7, **sin noticias por ahora** (Federico, 20/12). El feed de Google News lo prohíbe: su `<copyright>` dice que es «solely for the purpose of rendering Google News results within a personal feed reader for personal, non-commercial use. Any other use of the feed is expressly prohibited.» Las otras fuentes tampoco sirven (ver el traspaso). Se retoma si aparece una fuente de noticias que permita este uso. El 24/12 Federico pidió, en lugar de titulares, documentales y estrenos de cine: los documentales salen de Wikipedia (§3) y los estrenos esperan una fuente.
    - radio-8, **Tus canciones** (Federico, 22/12): la playlist de canciones hechas con Suno, en Radio. Federico las sube desde `/fede`; nunca pasan por el repo ni por el chat. Lleva la tabla `songs` y el bucket privado `songs-audio`.
 3. **Bienestar liviano:**
    - La barra de tres pestañas y la bienvenida para instalar la app.
