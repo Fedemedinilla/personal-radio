@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { fadeOut } from '@/lib/motion';
 import { shouldShowWelcome } from '@/lib/welcome';
 import { IconAddSquare, IconShare, IconSprout } from './icons';
 import { FernFrond } from './illustrations';
@@ -43,7 +44,9 @@ const STEPS = [
 
 export function Welcome() {
   const show = useSyncExternalStore(subscribe, visible, () => false);
-  const close = useCallback(() => {
+  const overlay = useRef<HTMLDivElement>(null);
+  const close = useCallback(async () => {
+    await fadeOut(overlay.current);
     try {
       window.localStorage.setItem(DISMISSED, '1');
     } catch {
@@ -55,12 +58,12 @@ export function Welcome() {
   if (!show) return null;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end bg-ink/30">
+    <div ref={overlay} className="appear fixed inset-0 z-40 flex items-end bg-ink/30">
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="welcome-title"
-        className="relative mx-auto w-full max-w-md overflow-hidden rounded-t-3xl bg-paper px-5 pt-6 pb-[max(env(safe-area-inset-bottom),1.5rem)]"
+        className="sheet relative mx-auto w-full max-w-md overflow-hidden rounded-t-3xl bg-paper px-5 pt-6 pb-[max(env(safe-area-inset-bottom),1.5rem)]"
       >
         <FernFrond className="absolute -top-4 -right-4 h-28 w-auto text-moss opacity-60" />
         <h2 id="welcome-title" className="relative pr-16 font-serif text-2xl font-semibold">

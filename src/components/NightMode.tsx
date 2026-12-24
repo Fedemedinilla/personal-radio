@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { NOTE_MAX_LENGTH, type NoteColor } from '@/lib/types';
+import { fadeOut } from '@/lib/motion';
 import { composeNightNote } from '@/lib/night';
 import { IconMoon } from './icons';
 import { FernFrond } from './illustrations';
@@ -11,7 +12,7 @@ export function NightPrompt({ onOpen, onDismiss }: { onOpen: () => void; onDismi
   return (
     <section
       aria-labelledby="night-prompt-title"
-      className="relative overflow-hidden rounded-2xl border border-forest-muted/30 bg-forest p-4 text-forest-text shadow-sm [&_:focus-visible]:outline-sun"
+      className="rise relative overflow-hidden rounded-2xl border border-forest-muted/30 bg-forest p-4 text-forest-text shadow-sm [&_:focus-visible]:outline-sun"
     >
       <FernFrond className="absolute -right-3 -bottom-6 h-28 w-auto text-forest-leaf" />
       <div className="relative flex flex-col gap-3">
@@ -55,14 +56,19 @@ export function NightMode({
   const [saving, setSaving] = useState(false);
   const [added, setAdded] = useState<string[]>([]);
   const thingRef = useRef<HTMLInputElement>(null);
+  const screen = useRef<HTMLDivElement>(null);
+  const close = useCallback(async () => {
+    await fadeOut(screen.current);
+    onClose();
+  }, [onClose]);
   const content = composeNightNote(thing, step);
 
   useEffect(() => {
     thingRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && void close();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [close]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -82,10 +88,11 @@ export function NightMode({
 
   return (
     <div
+      ref={screen}
       role="dialog"
       aria-modal="true"
       aria-labelledby="night-title"
-      className="fixed inset-0 z-40 overflow-y-auto bg-forest text-forest-text [&_:focus-visible]:outline-sun"
+      className="appear fixed inset-0 z-40 overflow-y-auto bg-forest text-forest-text [&_:focus-visible]:outline-sun"
     >
       <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 flex justify-between">
         <FernFrond className="-mb-8 -ml-6 h-52 w-auto -scale-x-100 text-forest-leaf" />
@@ -141,7 +148,7 @@ export function NightMode({
         {added.length > 0 && (
           <ul aria-label="Anotado esta noche" className="flex flex-col gap-2">
             {added.map((note, i) => (
-              <li key={i} className="whitespace-pre-wrap rounded-2xl bg-forest-leaf px-4 py-3 leading-relaxed">
+              <li key={i} className="rise whitespace-pre-wrap rounded-2xl bg-forest-leaf px-4 py-3 leading-relaxed">
                 {note}
               </li>
             ))}
@@ -151,7 +158,7 @@ export function NightMode({
         <span className="flex-1" />
         <button
           type="button"
-          onClick={onClose}
+          onClick={() => void close()}
           className="relative min-h-12 w-full rounded-full border border-forest-muted/50 bg-forest-leaf font-semibold"
         >
           Listo, a dormir

@@ -118,6 +118,8 @@ Una barra fija abajo con tres pestañas, respetando el safe area: **Notas**, **R
 - **Tipografía:** Fraunces 600 para la frase del día y los títulos (28 a 40 px). Plus Jakarta Sans para el resto: cuerpo de 16 a 17 px y etiquetas de 13 px como mínimo.
 - **Forma:** radio de 16 en las tarjetas, botones en forma de píldora, el borde superior de 8 px y sin sombras fuertes. Espacios en escala de 4, 8, 12, 16, 24 y 32.
 - **Movimiento:** lento y orgánico (D11). Con «Reducir movimiento» se apaga y se cambia por estados quietos. Sin vibraciones.
+  - Todo lo que se toca se hunde apenas (4%, o 1,5% si ocupa todo el ancho): baja en 90 ms y vuelve en 420 ms. Pantallas, tarjetas y avisos aparecen en unos 400 ms.
+  - Ninguna animación bloquea el toque siguiente. Las reglas están en `src/app/globals.css` y valen para cualquier botón nuevo.
 - **Voz:** voseo y frases cortas, sin autoayuda ni frases hechas. Todo pasa por `slop-lint`.
 - **Naturaleza (D11):** el verde es el acento de la app. Los tokens están en `src/app/globals.css` y `tests/palette.test.ts` controla su contraste:
   - `leaf` `#2F6B3F`: botones y acciones, con texto en papel encima (6:1).

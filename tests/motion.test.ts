@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { prefersMotion } from '@/lib/motion';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fadeOut, glide, layoutOf, prefersMotion } from '@/lib/motion';
 import { FROND_LEAFLETS, FROND_VIEWBOX } from '@/components/illustrations';
 
 // SPEC D11: animaciones livianas que se apagan con «Reducir movimiento».
@@ -33,7 +33,7 @@ describe('animaciones y Reducir movimiento', () => {
     expect(motion.rest).not.toMatch(/\btransition\s*:/);
   });
 
-  it.each(['sway', 'leaf-fall', 'sprout-stem', 'sprout-leaf'])('existe @keyframes %s y alguna clase lo usa', (name) => {
+  it.each(['sway', 'leaf-fall', 'sprout-stem', 'sprout-leaf', 'appear', 'rise', 'sheet', 'icon-in'])('existe @keyframes %s y alguna clase lo usa', (name) => {
     const all = motion.blocks.join('\n');
     expect(all).toContain(`@keyframes ${name}`);
     expect(all).toMatch(new RegExp(`animation:[^;]*\\b${name}\\b`));
@@ -57,6 +57,61 @@ describe('prefersMotion', () => {
 
   it('no anima si no hay matchMedia (servidor)', () => {
     expect(prefersMotion(undefined)).toBe(false);
+  });
+});
+
+describe('fadeOut y glide', () => {
+  type Call = { keyframes: unknown; cancel: ReturnType<typeof vi.fn> };
+  /** Un elemento con lo justo para probar sin navegador. */
+  function fake(top: number, finished: Promise<unknown> = Promise.resolve()) {
+    const calls: Call[] = [];
+    const el = {
+      offsetLeft: 0,
+      offsetTop: top,
+      isConnected: true,
+      animate: (keyframes: unknown) => {
+        const call = { keyframes, cancel: vi.fn() };
+        calls.push(call);
+        return { finished, cancel: call.cancel };
+      },
+    };
+    return { el: el as unknown as HTMLElement, raw: el, calls };
+  }
+  const withMotion = (reduce: boolean) =>
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: reduce }), setTimeout, clearTimeout });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('con Reducir movimiento no anima nada y sigue enseguida', async () => {
+    withMotion(true);
+    const { el, raw, calls } = fake(0);
+    await fadeOut(el);
+    const before = layoutOf([el]);
+    raw.offsetTop = 80;
+    glide(before);
+    expect(calls).toEqual([]);
+  });
+
+  it('fadeOut sigue aunque la animación nunca termine, y al final la cancela', async () => {
+    withMotion(false);
+    const { el, calls } = fake(0, new Promise(() => {}));
+    await fadeOut(el);
+    await vi.waitFor(() => expect(calls[0].cancel).toHaveBeenCalled());
+  });
+
+  it('glide mueve solo lo que cambió de lugar y sigue en la pantalla', () => {
+    withMotion(false);
+    const moved = fake(100);
+    const still = fake(200);
+    const gone = fake(300);
+    const before = layoutOf([moved.el, still.el, gone.el]);
+    moved.raw.offsetTop = 40;
+    gone.raw.offsetTop = 0;
+    gone.raw.isConnected = false;
+    glide(before);
+    expect(moved.calls[0].keyframes).toEqual([{ translate: '0px 60px' }, { translate: '0px 0px' }]);
+    expect(still.calls).toEqual([]);
+    expect(gone.calls).toEqual([]);
   });
 });
 

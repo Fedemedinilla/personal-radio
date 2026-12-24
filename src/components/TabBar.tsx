@@ -35,7 +35,7 @@ export function TabBar() {
                 }`}
               >
                 <span
-                  className={`flex h-8 w-14 items-center justify-center rounded-full ${current ? NOTE_STYLES[tab.color].dot : ''}`}
+                  className={`soft flex h-8 w-14 items-center justify-center rounded-full ${current ? NOTE_STYLES[tab.color].dot : ''}`}
                 >
                   <Icon size={22} className={current ? 'text-leaf-deep night:text-paper' : undefined} />
                 </span>

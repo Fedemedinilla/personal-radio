@@ -81,7 +81,7 @@ function ListShell<T extends { id: string }>({
       {state.kind === 'ready' && state.items.length > 0 && (
         <ul className="flex flex-col gap-2">
           {state.items.map((item) => (
-            <li key={item.id} className="flex items-start justify-between gap-3 rounded-2xl bg-fern/60 p-3">
+            <li key={item.id} className="rise flex items-start justify-between gap-3 rounded-2xl bg-fern/60 p-3">
               <div className="min-w-0 flex-1">{renderItem(item)}</div>
               <DeleteButton onConfirm={() => onDelete(item)} />
             </li>

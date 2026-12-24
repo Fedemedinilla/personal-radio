@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 @theme {
+  /* Arranca suave y frena largo: la curva de todo lo que responde o aparece */
+  --ease-calm: cubic-bezier(0.22, 0.8, 0.3, 1);
+
   --color-paper: #faf7f2;
   --color-ink: #2b2a28;
   /* #77736b daba 4,4:1 sobre el papel; este da 5,2:1 */
@@ -194,6 +197,104 @@ select {
       transform: scale(0);
     }
   }
+
+  /*
+   * Respuesta al toque, para todo lo que se toca. Baja rápido, así se siente al instante, y vuelve
+   * despacio. Va con selectores de elemento para que un botón nuevo ya la traiga.
+   */
+  button,
+  a,
+  summary,
+  label,
+  input,
+  textarea,
+  .soft {
+    transition:
+      background-color 320ms var(--ease-calm),
+      border-color 320ms var(--ease-calm),
+      color 320ms var(--ease-calm),
+      opacity 320ms var(--ease-calm),
+      box-shadow 320ms var(--ease-calm),
+      scale 420ms var(--ease-calm);
+  }
+  button:active:not(:disabled),
+  a:active,
+  label:active > .soft {
+    scale: 0.96;
+    transition-duration: 90ms;
+  }
+  /* Lo que ocupa todo el ancho se hunde menos: el mismo 4% ahí se ve como un salto. */
+  button.w-full:active:not(:disabled) {
+    scale: 0.985;
+  }
+  /* El círculo de la barra de posición crece apenas mientras el dedo la lleva. */
+  div:has(> input[type='range']) > :last-child {
+    transition: scale 320ms var(--ease-calm);
+  }
+  div:has(> input[type='range']):active > :last-child {
+    scale: 1.25;
+  }
+
+  /*
+   * Al entrar a una pantalla. Solo opacidad: con transform, lo fijo de adentro se correría. Va en los
+   * hijos y no en main: ahí la luz entre hojas (z negativo) pasaría un instante adelante del fondo.
+   */
+  main > :not(section, [aria-hidden]) {
+    animation: appear 420ms var(--ease-calm) backwards;
+  }
+  /* Tarjetas, avisos y lo que se despliega: suben unos píxeles mientras aparecen. */
+  .rise,
+  main > section,
+  [role='alert'],
+  [role='status'],
+  details[open] > :not(summary) {
+    animation: rise 420ms var(--ease-calm) backwards;
+  }
+  .appear {
+    animation: appear 420ms var(--ease-calm) backwards;
+  }
+  /* La hoja de bienvenida sube desde abajo. */
+  .sheet {
+    animation: sheet 520ms var(--ease-calm) backwards;
+  }
+  /* El ícono que cambia adentro de un botón, como play y pausa. */
+  button > svg,
+  button > span[aria-hidden] > svg {
+    animation: icon-in 260ms var(--ease-calm) backwards;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes sheet {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes icon-in {
+    from {
+      opacity: 0;
+      scale: 0.8;
+    }
+  }
+}
+
+/* Dos toques seguidos no hacen zoom, y dejar el dedo apoyado no selecciona el texto del botón. */
+button,
+a,
+summary,
+label {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* Sin animación no hay evento animationend: la hoja que cae ni aparece. */
