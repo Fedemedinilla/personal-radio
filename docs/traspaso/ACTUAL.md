@@ -34,6 +34,14 @@ done
 3. Cargar las 4 claves en los Secrets de GitHub.
 4. Hacer la prueba en el iPhone (`docs/prueba-iphone.md`).
 
+## Reproductor y movimiento (24/12/2026)
+
+- **Reproductor** (Fedemedinilla/personal-radio#49, `3ea24a3`): «Tus canciones» suma barra de posición, anterior y siguiente. El episodio usa la misma barra (`src/components/SeekBar.tsx`).
+- **Movimiento sutil en toda la app** (Fedemedinilla/personal-radio#50, `b8af6bc`): botones, pantallas y notas. Se apaga con «Reducir movimiento».
+- [SIN VERIFICAR] Los dos en un iPhone real: el arrastre de la barra y el hundido de los botones con el dedo.
+
+En la pregunta de la luz entre hojas de Radio, que hoy no se ve porque la tapa el fondo, se decidió por: dejarla así (Federico, 24/12/2026).
+
 ## Documentales y estrenos en el episodio (radio-7, 24/12/2026)
 
 - **Qué hace:** cuando no queda una recomendación de Federico sin usar, el episodio trae un documental de Wikipedia en español (`src/lib/documentary.ts`). Claude lee los resultados y elige, pide otra búsqueda o corta, hasta tres vueltas.
@@ -112,7 +120,7 @@ Lo que cambia para quien siga:
 
 - En la pregunta de aplicar las migraciones se decidió por: sí, en la sesión dedicada del 22/12 y con pedido explícito (Federico, vía el Manager, 22/12/2026).
 - En la pregunta de la subida de audio se decidió por: los MP3 suben directo a Storage con subida firmada, nunca por una ruta de Vercel (Federico, vía el Manager, 22/12/2026).
-- En la pregunta de radio-7 se decidió por: sin noticias por ahora (Federico, vía el Manager, 22/12/2026).
+- En la pregunta de radio-7 se decidió por: sin noticias por ahora (Federico, vía el Manager, 22/12/2026). El 24/12 la reemplazó por documentales y estrenos, más arriba.
 - En la pregunta de la voz se decidió por: las 13 decisiones de `docs/plan-voz.md`, con un registro de funciones fácil de ampliar como requisito de la primera versión (Federico, en la sesión, 22/12/2026).
 
 ## Lo anterior
@@ -359,12 +367,12 @@ Lo hace la próxima sesión, con el plan aprobado por Federico (un PR por paso, 
 
 8. **radio-5, dato curioso desde Wikipedia.** Mergeado (#29, 2efba12): `src/lib/wikipedia.ts`, con el tema de `topics` o uno de `GENERIC_TOPICS`. Sin artículo, el bloque se saltea. `PROMPT_VERSION` es `episode@2`.
 9. **radio-6, efemérides desde Wikipedia.** Mergeado (#30, 3592484): `src/lib/onthisday.ts`, con un filtro de hechos pesados que mira también las páginas enteras. Hasta cinco hechos y `PROMPT_VERSION` `episode@3`.
-10. **radio-7, noticias livianas: descartado por ahora** (decisión 17). No lleva código.
+10. **radio-7:** las noticias quedaron descartadas (decisión 17). En su lugar van documentales y estrenos de cine, mergeados (#51, 8844daf, y #52, 7880982).
 11. **radio-8, Tus canciones** (decisión 18): hecho. Mergeado (#32, b498ade) y probado en producción el 24/12: Federico subió 9 canciones desde `/fede` y todas suenan en Radio desde la computadora. Falta escucharlas en el iPhone, que va en diseno-6.
 
-Lo hace una sesión, solo si Federico lo pide:
+Federico los pidió el 24/12. Cada uno tiene su PR y queda apagado hasta que él lo encienda:
 
-12. **Web Push** (después-2) y el cron automático (después-1).
+12. **El episodio automático** (después-1), Fedemedinilla/personal-radio#53, y **el aviso de la mañana** (después-2), Fedemedinilla/personal-radio#54.
 
 ## Riesgos y dudas abiertas
 
@@ -388,6 +396,6 @@ Lo hace una sesión, solo si Federico lo pide:
 - Archivo: `roadmap-2026/mapas/personal-radio/mapa-roadmap.html`.
 - Artefacto: https://claude.ai/artifact/TA9Sa2ZnUR8TjG2nYveKZT
 - Pasos que pasaron a verde: diseno-1 a diseno-5 y diseno-7, bienestar-1 a bienestar-4, y radio-2 a radio-6.
-- Al 24/12, con las canciones probadas: 30 hechos, 2 en espera y 10 pendientes. Suman base-6, la conexión de Vercel, y radio-8.
+- Al 24/12 a la noche: 33 hechos, 2 en PR (después-1 y después-2), 1 en espera (radio-1) y 8 pendientes. Suman base-6, radio-7, radio-8, radio-9 (el reproductor) y diseno-8 (el movimiento).
 - Antes, en la rama base de roadmap-2026 (`cfc62b1`): 21 hechos, 1 en PR (radio-8, que espera el deploy), 2 en espera (radio-1, las listas; radio-7, sin noticias) y 5 pendientes (diseno-6 y después-1 a después-4).
 - PRs del mapa: Fedemedinilla/roadmap-2026#66 a #73, más #81, #85, #86 y #88 a #92, todos mergeados (#82 a #84 y #87 son de otro repo). Después, #99 (radio-6 y radio-7) y #107 (radio-8), también mergeados.
