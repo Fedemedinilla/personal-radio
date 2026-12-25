@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { MiniPlayer } from '@/components/MiniPlayer';
+import { OpenRadioFromPush } from '@/components/OpenRadioFromPush';
 import { PlayerProvider } from '@/components/PlayerProvider';
 import { TabBar } from '@/components/TabBar';
 import { ThemeSync } from '@/components/ThemeSync';
@@ -13,6 +14,7 @@ export default function TabsLayout({ children }: { children: ReactNode }) {
     <>
       <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       <ThemeSync />
+      <OpenRadioFromPush />
       <PlayerProvider>
         {children}
         <div className="fixed inset-x-0 bottom-0 z-30">

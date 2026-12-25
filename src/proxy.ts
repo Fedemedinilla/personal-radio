@@ -67,7 +67,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Afuera: archivos estáticos, íconos y el manifest (iOS los pide sin cookie).
-    '/((?!_next/static|_next/image|favicon.ico|icons/|manifest.webmanifest|apple-touch-icon.png|robots.txt).*)',
+    // Afuera: archivos estáticos, íconos, el manifest (iOS los pide sin cookie) y el service worker.
+    '/((?!_next/static|_next/image|favicon.ico|icons/|manifest.webmanifest|apple-touch-icon.png|robots.txt|sw.js$).*)',
   ],
 };

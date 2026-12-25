@@ -8,9 +8,13 @@ import { summaryBlocks } from '@/lib/summary';
 import { IconRadio } from './icons';
 import { FernFrond, SeedSprout } from './illustrations';
 import { LeafLight } from './LeafLight';
+import { MorningPush } from './MorningPush';
 import { usePlayer, usePlayerState } from './PlayerProvider';
 import { RadioPlayer } from './RadioPlayer';
 import { RadioSongs } from './RadioSongs';
+
+/** Con la app abierta de fondo toda la noche, al volver se busca el episodio nuevo. */
+const STALE_MS = 10 * 60_000;
 
 type Load = { state: 'loading' } | { state: 'error' } | { state: 'ready'; episodes: EpisodeItem[] };
 
@@ -68,12 +72,22 @@ export function RadioScreen() {
   // Next conserva la pantalla al cambiar de pestaña y vuelve a correr esto al regresar.
   useEffect(() => {
     let alive = true;
-    fetchEpisodes().then(
-      (episodes) => alive && receive(episodes),
-      (err: unknown) => alive && failed(err),
-    );
+    let fetchedAt = 0;
+    const update = () => {
+      fetchedAt = Date.now();
+      fetchEpisodes().then(
+        (episodes) => alive && receive(episodes),
+        (err: unknown) => alive && failed(err),
+      );
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - fetchedAt > STALE_MS) update();
+    };
+    update();
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [receive, failed]);
 
@@ -169,6 +183,8 @@ export function RadioScreen() {
           </ul>
         </section>
       )}
+
+      <MorningPush />
     </main>
   );
 }
