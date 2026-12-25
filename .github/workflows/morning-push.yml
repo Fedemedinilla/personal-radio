@@ -1,0 +1,47 @@
+name: Aviso de la mañana
+
+# Avisa que hay episodio, a las 7:30 de Argentina (10:30 UTC) los lunes, miércoles y viernes.
+# El horario está apagado hasta que la variable de repo MORNING_PUSH valga «on».
+# Cómo encenderlo: docs/aviso-manana.md
+on:
+  schedule:
+    - cron: '30 10 * * 1,3,5'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Mandar un aviso de prueba, aunque hoy no haya episodio'
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: morning-push
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    if: github.event_name == 'workflow_dispatch' || vars.MORNING_PUSH == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Mandar el aviso
+        env:
+          PUSH_TEST: ${{ inputs.test }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ secrets.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+        run: |
+          args=()
+          if [ "$PUSH_TEST" = "true" ]; then args+=(--test); fi
+          npx tsx scripts/send-morning-push.ts "${args[@]}"
