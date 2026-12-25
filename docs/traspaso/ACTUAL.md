@@ -50,6 +50,17 @@ En la pregunta de los estrenos se decidió por: no importan la fecha ni la plata
 
 En la pregunta de qué cine va se decidió por: películas y documentales populares y fáciles de ver, nada de cine de autor, indie ni rarezas antiguas (Federico, 24/12/2026). Es `MAINSTREAM_RULE` en `src/lib/documentary.ts`.
 
+## Aviso de la mañana (despues-2, 24/12/2026)
+
+- **Qué hace:** a las 7:30, los días de episodio, avisa a quien tocó «Activar avisos» en Radio. Si no hay episodio de ese día, no manda nada (`src/lib/morning-push.ts`).
+- **Apagado hasta que Federico lo encienda:** los cinco pasos están en `docs/aviso-manana.md`. Sin migración: usa `push_subscriptions`, que ya está en la base.
+- **Workflow propio** (`.github/workflows/morning-push.yml`), separado del episodio. El horario corre solo con la variable de repo `MORNING_PUSH` en `on`.
+- **`public/sw.js` solo maneja avisos.** No guarda nada en caché, así que no puede dejar una versión vieja de la app.
+- **Radio se actualiza sola** al volver a la app después de 10 minutos. Antes, abierta de fondo toda la noche, seguía mostrando el episodio anterior.
+- [SIN VERIFICAR] La llegada a un iPhone real. El envío se probó contra un servicio de avisos simulado, con la firma y el cifrado reales.
+
+En la pregunta de Web Push se decidió por: hacerlo ahora y dejarlo listo en un PR (Federico, 24/12/2026).
+
 ## Noche del 22/12/2026: auditoría, reproductor único y guía
 
 Mergeados por el Manager con el OK de Federico el 22/12, con Squash. En la base real no se aplicó nada. Las seis ramas de código se probaron juntas antes: 451 tests unitarios, 72 e2e y 179 pgTAP.
@@ -146,7 +157,7 @@ Cada paso salió en su propio PR, con su test en rojo primero, y el mapa del roa
 - **No empezado:**
   - radio-1 sigue «en espera»: las listas de temas y recomendaciones. El episodio sale igual sin ellas.
   - Prueba en iPhone real (diseno-6): la hace Federico. La app ya está publicada.
-  - Etapa 5 (después-1 a después-4), con Web Push. No se arranca sin el pedido de Federico.
+  - Etapa 5: después-3 y después-4. No se arrancan sin el pedido de Federico.
 
 ## Decisiones tomadas en esta sesión
 

@@ -236,3 +236,9 @@ export interface NewSongInput {
   /** El tamaño del archivo, para cortar antes de firmar si pasa el tope. */
   size_bytes: number;
 }
+
+/** Lo que devuelve PushSubscription.toJSON() y hace falta para mandar un aviso. */
+export interface PushSubscriptionInput {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}

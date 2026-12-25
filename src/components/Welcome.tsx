@@ -8,7 +8,7 @@ import { FernFrond } from './illustrations';
 
 // Bienvenida (SPEC §5.1): tres pasos para agregar la app a la pantalla de
 // inicio. Solo en Safari de iOS sin instalar. Los avisos no se piden acá:
-// llegan con Web Push (etapa 5) y solo después de un toque en «Activar avisos».
+// se activan en Radio, con un toque en «Activar avisos» (MorningPush.tsx).
 
 const DISMISSED = 'pr-welcome-dismissed';
 const EVENT = 'pr-welcome-change';

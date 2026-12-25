@@ -96,11 +96,12 @@ Una barra fija abajo con tres pestañas, respetando el safe area: **Notas**, **R
   - **Reproductor:** reproducir, pausar, ±15 s, velocidad 1x / 1.25x / 1.5x y una barra táctil.
   - **Media Session API** sobre un `<audio>` (no Web Audio), para que en la pantalla bloqueada aparezcan el título y los controles.
   - **Tus canciones** (radio-8): debajo del episodio, la playlist de las canciones que hizo Federico. Sus mandos quedan a la vista al recorrer la lista: la posición, con una barra para adelantar, anterior, play y siguiente. Al terminar una pasa a la siguiente, con siguiente y anterior en la pantalla bloqueada. El episodio y una canción nunca suenan a la vez. Sin canciones, la sección no aparece. Ella solo escucha.
+  - **Aviso de la mañana** (despues-2): al pie de Radio, una tarjeta con «Activar avisos». El permiso se pide solo con ese toque, y se apaga desde el mismo lugar. Avisa los días de episodio, si el episodio existe. Sin las claves VAPID cargadas, o en una pestaña de Safari, la tarjeta no aparece. Encenderlo: `docs/aviso-manana.md`.
 - **Pausa:** el suspiro cíclico, con dos tomas de aire por la nariz y una exhalación larga por la boca.
   - Dos modos: 5 minutos, o un rescate de 1 minuto.
   - Lleva el aviso «si te mareás, pará» y usa la Screen Wake Lock API mientras dura.
   - No guarda nada.
-- **Bienvenida:** aparece solo si la app se abre en una pestaña de Safari y no instalada. Son tres pasos para agregarla a la pantalla de inicio. Los avisos se piden solo después de un toque en «Activar avisos».
+- **Bienvenida:** aparece solo si la app se abre en una pestaña de Safari y no instalada. Son tres pasos para agregarla a la pantalla de inicio. Los avisos no se piden acá.
 - **`/sin-acceso`:** permite pegar el link de invitación.
 - **`/fede`:**
   - notas secretas y lo que ella le manda;
