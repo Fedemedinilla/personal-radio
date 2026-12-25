@@ -158,9 +158,18 @@ describe('.github/workflows/episode.yml', () => {
   const yml = readFileSync(join(__dirname, '..', '.github', 'workflows', EPISODE_WORKFLOW), 'utf8');
   const onBlock = yml.slice(yml.indexOf('\non:'), yml.indexOf('\nconcurrency:'));
 
-  it('solo arranca a mano, con workflow_dispatch', () => {
+  it('arranca a mano o por horario: 22:07 de Buenos Aires, la noche anterior a cada episodio', () => {
     expect(onBlock).toContain('workflow_dispatch:');
-    expect(onBlock).not.toMatch(/\b(schedule|push|pull_request|workflow_run|repository_dispatch):/);
+    expect(onBlock.match(/cron: .*/g)).toEqual(["cron: '7 1 * * 1,3,5'"]);
+    expect(onBlock).not.toMatch(/\b(push|pull_request|workflow_run|repository_dispatch):/);
+  });
+
+  it('el horario no corre nada hasta que EPISODE_AUTO vale on; a mano corre siempre', () => {
+    expect(yml).toMatch(/\n {4}if: github\.event_name != 'schedule' \|\| vars\.EPISODE_AUTO == 'on'\n/);
+  });
+
+  it('por horario le avisa al script, que toma la fecha de esa noche aunque GitHub se atrase', () => {
+    expect(yml).toContain('if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then args+=(--scheduled); fi');
   });
 
   it('corre de a uno sin cortar el que está corriendo', () => {

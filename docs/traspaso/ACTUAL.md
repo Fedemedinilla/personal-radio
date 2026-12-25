@@ -231,7 +231,7 @@ Decisiones de Federico (19/12, vía el Manager):
    - el episodio de hoy ya salió.
 8. **Un guion fuera de largo dos veces sale igual, con un aviso** (`src/lib/episode-pipeline.ts`). Si es inválido dos veces, corta y no guarda nada.
 9. **Sin `GEMINI_API_KEY`, el episodio sale sin audio** y lo avisa (`src/lib/episode-audio.ts:22`).
-10. **El workflow del episodio arranca solo a mano** (`.github/workflows/episode.yml:6`), sin cron por ahora. Corre de a uno y un segundo pedido espera en vez de cortar el primero (`.github/workflows/episode.yml:21`). Los inputs entran por `env` y nunca se escriben en el shell (`.github/workflows/episode.yml:45`).
+10. **El workflow del episodio arranca a mano o por horario** (`.github/workflows/episode.yml:6`). El horario está apagado hasta que `EPISODE_AUTO` valga `on`, después del primer episodio real (`docs/episodio-automatico.md`). Corre de a uno y un segundo pedido espera en vez de cortar el primero (`.github/workflows/episode.yml:26`). Los inputs entran por `env` y nunca se escriben en el shell (`.github/workflows/episode.yml:51`).
 11. **Sin fecha, el botón arma el próximo día de episodio**, lo mismo que hace el script (`nextEpisodeDate` en `src/lib/episode-date.ts:19`). La casilla «Rehacerlo aunque ya exista» manda `force` (`src/components/FedeEpisodeButton.tsx:24`). Si ya hay una corrida en cola o en curso, la ruta responde 409 y no dispara otra (`src/app/api/fede/episode/route.ts:17`).
 
 CI de main sobre `8086a42`: `app`, `db` y `e2e` success. Queda la primera corrida real con las claves. Web Push (paso 6) espera el pedido de Federico.
