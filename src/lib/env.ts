@@ -23,3 +23,9 @@ export function serverEnv(name: ServerVar): string {
   if (!value) throw new MissingEnvError(name);
   return value;
 }
+
+/** Lo que todavía puede no estar cargado, sin que la app falle por eso. */
+export function optionalServerEnv(name: 'NEXT_PUBLIC_VAPID_PUBLIC_KEY'): string | null {
+  // Con corchetes: escrita con punto, Next la deja fija en el build.
+  return process.env[name]?.trim() || null;
+}

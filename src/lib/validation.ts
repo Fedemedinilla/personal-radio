@@ -1,3 +1,4 @@
+import { ECDH } from 'node:crypto';
 import { z } from 'zod';
 import {
   NOTE_COLORS,
@@ -14,6 +15,7 @@ import {
   type NewSongInput,
   type NewTopicInput,
   type NoteUpdateInput,
+  type PushSubscriptionInput,
 } from './types';
 
 /** Lo que Postgres no guarda y terminaba en un 500: U+0000 y medio emoji (un sustituto UTF-16 suelto). */
@@ -86,3 +88,41 @@ export const songReadySchema = z
 export const songOrderSchema = z
   .object({ ids: z.array(z.uuid()).min(1).max(200).refine((ids) => new Set(ids).size === ids.length, 'ids repetidos') })
   .strict();
+
+// --- Aviso de la mañana (despues-2) ----------------------------------------------------------------
+
+/** Los servicios de avisos de Apple, Google, Mozilla y Microsoft: el envío no le pega a ningún otro sitio. */
+const PUSH_HOSTS = [/\.push\.apple\.com$/, /^fcm\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/];
+
+const pushEndpoint = z
+  .string()
+  .max(2048)
+  .refine((v) => {
+    if (!URL.canParse(v)) return false;
+    const url = new URL(v);
+    return url.protocol === 'https:' && url.port === '' && PUSH_HOSTS.some((host) => host.test(url.hostname));
+  }, 'No es un servicio de avisos conocido');
+
+const BASE64URL = /^[\w-]{1,100}={0,2}$/;
+
+/** Un punto de la curva P-256: con otra cosa el cifrado falla en cada envío. */
+function isP256Point(v: string): boolean {
+  if (!BASE64URL.test(v) || Buffer.from(v, 'base64url').length !== 65) return false;
+  try {
+    ECDH.convertKey(v, 'prime256v1', 'base64url');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** El navegador manda también expirationTime: se descarta. */
+export const pushSubscriptionSchema = z.object({
+  endpoint: pushEndpoint,
+  keys: z.object({
+    p256dh: z.string().refine(isP256Point, 'Clave inválida'),
+    auth: z.string().refine((v) => BASE64URL.test(v) && Buffer.from(v, 'base64url').length === 16, 'Clave inválida'),
+  }),
+}) satisfies z.ZodType<PushSubscriptionInput, unknown>;
+
+export const pushUnsubscribeSchema = z.object({ endpoint: pushEndpoint }).strict();
