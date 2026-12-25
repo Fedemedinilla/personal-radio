@@ -1,5 +1,6 @@
 // Arma el episodio de la próxima fecha (SPEC D2). Lo corre GitHub Actions la noche anterior.
-//   npx tsx scripts/build-episode.ts [--date YYYY-MM-DD] [--force]
+//   npx tsx scripts/build-episode.ts [--date YYYY-MM-DD | --scheduled] [--force]
+// --scheduled lo pone el horario del workflow: la fecha es la de esa noche aunque GitHub se atrase.
 // Lee NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY y GEMINI_API_KEY del entorno
 // (sin la de Gemini, el episodio sale sin audio): las claves
 // viven en los Secrets de GitHub, nunca en el repo. El log no lleva nada personal: los logs de
@@ -8,7 +9,7 @@ import { createClaudeClient, createGateway, jsonLinesLog, systemClock } from '@f
 import { createClient } from '@supabase/supabase-js';
 import { buildAudioDeps } from '@/lib/episode-audio';
 import { wikipediaDocumentaries } from '@/lib/documentary';
-import { EPISODE_TIMEZONE } from '@/lib/episode-date';
+import { EPISODE_TIMEZONE, scheduledEpisodeDate } from '@/lib/episode-date';
 import { describeError, runEpisode, type EpisodeOptions } from '@/lib/episode-pipeline';
 import { createLedgerStores } from '@/lib/ledger';
 import { fetchOnThisDay } from '@/lib/onthisday';
@@ -18,16 +19,22 @@ import { fetchArticle } from '@/lib/wikipedia';
 
 const CLAUDE_TIMEOUT_MS = 120_000;
 
-function parseArgs(argv: readonly string[]): EpisodeOptions {
+function parseArgs(argv: readonly string[], now: Date): EpisodeOptions {
   const opts: EpisodeOptions = {};
+  let scheduled = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--force') opts.force = true;
+    else if (arg === '--scheduled') scheduled = true;
     else if (arg === '--date') {
       const value = argv[++i];
       // workflow_dispatch manda la fecha vacía cuando nadie la carga.
       if (value) opts.date = value;
     } else throw new Error(`Argumento desconocido: ${arg}`);
+  }
+  if (scheduled) {
+    if (opts.date) throw new Error('--scheduled no va con --date');
+    opts.date = scheduledEpisodeDate(now);
   }
   return opts;
 }
@@ -39,7 +46,7 @@ function env(name: string): string {
 }
 
 async function main(): Promise<void> {
-  const opts = parseArgs(process.argv.slice(2));
+  const opts = parseArgs(process.argv.slice(2), new Date());
   const db = createClient(env('NEXT_PUBLIC_SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
     auth: { persistSession: false, autoRefreshToken: false },
   });

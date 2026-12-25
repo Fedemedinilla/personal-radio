@@ -1,8 +1,13 @@
 name: Episodio
 
-# Arma un episodio a pedido: lo dispara el botón «Generar episodio ahora» de /fede, o se
-# corre a mano desde Actions. Sin horario automático por ahora.
+# Arma un episodio a pedido (el botón «Generar episodio ahora» de /fede, o a mano desde Actions) y
+# por horario, la noche anterior a cada episodio. El horario está apagado hasta que la variable del
+# repo EPISODE_AUTO valga on: ver docs/episodio-automatico.md.
 on:
+  schedule:
+    # Domingos, martes y jueves a las 22:07 de Buenos Aires (UTC-3, sin horario de verano), que en
+    # UTC ya es lunes, miércoles y viernes. A los :07 porque en punto GitHub se atrasa o las pierde.
+    - cron: '7 1 * * 1,3,5'
   workflow_dispatch:
     inputs:
       date:
@@ -27,6 +32,8 @@ permissions:
 
 jobs:
   build:
+    # A mano corre siempre. Apagado, el horario deja una corrida «skipped» que no gasta nada.
+    if: github.event_name != 'schedule' || vars.EPISODE_AUTO == 'on'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -50,6 +57,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           args=()
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then args+=(--scheduled); fi
           if [ -n "$EPISODE_DATE" ]; then args+=(--date "$EPISODE_DATE"); fi
           if [ "$EPISODE_FORCE" = "true" ]; then args+=(--force); fi
           npx tsx scripts/build-episode.ts "${args[@]}"

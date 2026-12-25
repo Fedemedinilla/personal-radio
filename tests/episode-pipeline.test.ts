@@ -6,7 +6,7 @@ import { CapError, createClaudeClient, createGateway, systemClock } from '@fedem
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { DocumentarySource } from '@/lib/documentary';
 import type { PremiereSource } from '@/lib/premieres';
-import { nextEpisodeDate } from '@/lib/episode-date';
+import { nextEpisodeDate, scheduledEpisodeDate } from '@/lib/episode-date';
 import { PROMPT_VERSION, buildEpisodePrompt } from '@/lib/episode-prompt';
 import { describeError, runEpisode } from '@/lib/episode-pipeline';
 import { createLedgerStores } from '@/lib/ledger';
@@ -173,6 +173,23 @@ describe('nextEpisodeDate', () => {
     expect(nextEpisodeDate(new Date('2027-01-19T15:00:00Z'))).toBe('2027-01-20'); // martes → miércoles
     expect(nextEpisodeDate(new Date('2027-01-21T15:00:00Z'))).toBe('2027-01-22'); // jueves → viernes
     expect(nextEpisodeDate(new Date('2027-01-22T15:00:00Z'))).toBe('2027-01-25'); // viernes → lunes
+  });
+});
+
+describe('scheduledEpisodeDate', () => {
+  it('a horario da el episodio del día siguiente', () => {
+    expect(scheduledEpisodeDate(new Date('2027-01-18T01:07:00Z'))).toBe('2027-01-18'); // domingo 22:07 → lunes
+    expect(scheduledEpisodeDate(new Date('2027-01-20T01:07:00Z'))).toBe('2027-01-20'); // martes 22:07 → miércoles
+    expect(scheduledEpisodeDate(new Date('2027-01-22T01:07:00Z'))).toBe('2027-01-22'); // jueves 22:07 → viernes
+  });
+
+  it('si GitHub arranca pasada la medianoche, sigue siendo el de ese día y no el próximo', () => {
+    expect(scheduledEpisodeDate(new Date('2027-01-18T03:20:00Z'))).toBe('2027-01-18'); // lunes 00:20
+    expect(scheduledEpisodeDate(new Date('2027-01-18T13:00:00Z'))).toBe('2027-01-18'); // repetida el lunes 10:00
+  });
+
+  it('con un atraso de un día entero, pasa al próximo episodio', () => {
+    expect(scheduledEpisodeDate(new Date('2027-01-19T01:30:00Z'))).toBe('2027-01-20');
   });
 });
 
@@ -635,6 +652,16 @@ describe('errores que cortan el episodio', () => {
   it('del gateway quedan la clase, el código y los montos', () => {
     expect(describeError(new CapError('cap_monthly_global', 1.5, 1))).toBe('CapError: Cap reached (cap_monthly_global): US$1.5 of US$1');
   });
+
+  it('el script acepta --scheduled, pero no junto con --date', () => {
+    const run = (...args: string[]) =>
+      spawnSync(process.execPath, ['--import', 'tsx', 'scripts/build-episode.ts', ...args], {
+        encoding: 'utf8',
+        env: { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '' },
+      }).stderr;
+    expect(run('--scheduled')).toMatch(/Falta la variable NEXT_PUBLIC_SUPABASE_URL/);
+    expect(run('--scheduled', '--date', DATE)).toMatch(/--scheduled no va con --date/);
+  }, 30_000);
 
   it('el script no repite el texto de un error', () => {
     const out = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/build-episode.ts', LEAK], { encoding: 'utf8' });
