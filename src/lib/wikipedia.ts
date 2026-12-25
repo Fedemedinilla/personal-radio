@@ -116,10 +116,10 @@ export type WikipediaFetch = (
 export class WikipediaError extends Error {}
 
 /** GET con el User-Agent y el tiempo límite. Tira WikipediaError si la respuesta no es 2xx. */
-export async function wikipediaGet(url: string, fetchImpl: WikipediaFetch): Promise<unknown> {
+export async function wikipediaGet(url: string, fetchImpl: WikipediaFetch, timeoutMs: number = TIMEOUT_MS): Promise<unknown> {
   const res = await fetchImpl(url, {
     headers: { 'User-Agent': WIKIPEDIA_USER_AGENT },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new WikipediaError(`Wikipedia respondió ${res.status}`);
   return res.json();

@@ -34,15 +34,21 @@ done
 3. Cargar las 4 claves en los Secrets de GitHub.
 4. Hacer la prueba en el iPhone (`docs/prueba-iphone.md`).
 
-## Documentales en el episodio (radio-7, 24/12/2026)
+## Documentales y estrenos en el episodio (radio-7, 24/12/2026)
 
 - **Qué hace:** cuando no queda una recomendación de Federico sin usar, el episodio trae un documental de Wikipedia en español (`src/lib/documentary.ts`). Claude lee los resultados y elige, pide otra búsqueda o corta, hasta tres vueltas.
 - **Por qué hace falta que lea:** el 24/12 Federico corrió la búsqueda sola desde su computadora. «medieval» trajo «Der ewige Jude», que es propaganda nazi.
 - **Sin migración:** usa la tarea `episode-script` del registro de gasto, con `documentary@1` como versión del prompt, y cuenta para el mismo tope por episodio.
 - [SIN VERIFICAR] La elección contra Claude real y el pedido con introducciones (`generator=search`): la red de la sesión no llega a Wikipedia. Se confirma en la primera corrida real.
+- **Estrenos, los viernes** (`src/lib/premieres.ts`): Claude elige una película de las estrenadas en los últimos tres meses, para que ya se puedan ver por streaming. El 24/12 Federico probó una primera versión de la consulta a Wikidata: 39 filas y ninguna con fecha argentina. Por eso el guion no dice fecha ni dónde verla. La consulta es lenta y espera hasta 70 s.
+- [SIN VERIFICAR] La versión final de esa consulta, que ordena por cantidad de Wikipedias y mira tres meses. Si falla, el bloque se saltea.
 - **TMDB, frenado:** sus términos, según una cita de terceros (el texto oficial no se pudo abrir), no dejan usar los datos en apps con IA.
 
 En la pregunta de cómo filtrar los documentales se decidió por: un paso donde Claude lee los resultados y busca de nuevo si hace falta (Federico, 24/12/2026).
+
+En la pregunta de los estrenos se decidió por: no importan la fecha ni la plataforma (Federico, 24/12/2026).
+
+En la pregunta de qué cine va se decidió por: películas y documentales populares y fáciles de ver, nada de cine de autor, indie ni rarezas antiguas (Federico, 24/12/2026). Es `MAINSTREAM_RULE` en `src/lib/documentary.ts`.
 
 ## Noche del 22/12/2026: auditoría, reproductor único y guía
 

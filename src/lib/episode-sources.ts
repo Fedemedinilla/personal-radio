@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { genericDocumentaryTheme } from './documentary';
+import { isPremiereDay } from './premieres';
 import type { DocumentaryPick, EpisodeSources, Note, OnThisDayEvent, Recommendation, Topic, TopicFact, WeatherDay, WikiArticle } from './types';
 import { genericTopicFor } from './wikipedia';
 
@@ -82,6 +83,8 @@ export interface SourceDeps {
   onThisDay: (date: string) => Promise<OnThisDayEvent[]>;
   /** Busca un documental del tema que no esté entre los títulos (findDocumentary). */
   findDocumentary: (theme: string, used: readonly string[]) => Promise<WikiArticle | null>;
+  /** Elige un estreno que no esté entre los títulos (findPremiere). */
+  findPremiere: (date: string, used: readonly string[]) => Promise<WikiArticle | null>;
   log: (line: string) => void;
 }
 
@@ -128,6 +131,18 @@ export async function fetchSources(deps: SourceDeps, date: string): Promise<Epis
   const recommendation =
     documentary || !nextRec ? null : { id: nextRec.id, kind: nextRec.kind, title: nextRec.title, note: nextRec.note };
 
+  const premiere = isPremiereDay(date)
+    ? await soft(
+        'estreno',
+        null,
+        async () => {
+          const chosen = documentary ? [documentary.article.title] : recommendation ? [recommendation.title] : [];
+          return deps.findPremiere(date, [...(await filmTitles(db)), ...chosen]);
+        },
+        log,
+      )
+    : null;
+
   const has = (ok: boolean, detail: string) => (ok ? detail : 'sin datos, se saltea');
   log(`  clima: ${has(weather !== null, 'listo')}`);
   log(`  notas: ${has(notes.length > 0, `${notes.length}`)}`);
@@ -136,5 +151,6 @@ export async function fetchSources(deps: SourceDeps, date: string): Promise<Epis
   log(`  dato curioso: ${has(fact !== null, fact?.generic ? 'tema genérico' : 'tema de la lista')}`);
   log(`  efemérides: ${has(onThisDay.length > 0, `${onThisDay.length}`)}`);
   log(`  recomendación: ${has(documentary !== null || recommendation !== null, documentary ? 'documental' : 'de la lista')}`);
-  return { date, weather, notes, surprise: surpriseNote, topic, fact, onThisDay, recommendation, documentary, context: ctx.trim() };
+  if (isPremiereDay(date)) log(`  estreno: ${has(premiere !== null, 'listo')}`);
+  return { date, weather, notes, surprise: surpriseNote, topic, fact, onThisDay, recommendation, documentary, premiere, context: ctx.trim() };
 }

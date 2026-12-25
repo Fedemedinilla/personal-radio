@@ -183,6 +183,8 @@ export interface EpisodeSources {
   recommendation: Pick<Recommendation, 'id' | 'kind' | 'title' | 'note'> | null;
   /** Con un documental, recommendation es null: el bloque 4 lleva uno solo. */
   documentary: DocumentaryPick | null;
+  /** Los viernes, una película estrenada en los últimos meses (src/lib/premieres.ts). */
+  premiere: WikiArticle | null;
   /** settings.context_md, el contexto personal que carga Federico. */
   context: string;
 }

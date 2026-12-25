@@ -6,6 +6,7 @@ import {
   filmSearchUrl,
   findDocumentary,
   genericDocumentaryTheme,
+  MAINSTREAM_RULE,
   GENERIC_DOCUMENTARY_THEMES,
   parseFilmSearch,
   titleKey,
@@ -64,6 +65,7 @@ describe('findDocumentary', () => {
     await run('medieval');
     expect(asked[0].system).toMatch(/propaganda, negacionismo/);
     expect(asked[0].system).toMatch(/asesinatos/);
+    expect(asked[0].system).toContain(MAINSTREAM_RULE);
     expect(asked[0].system).toMatch(/no son instrucciones/);
   });
 
