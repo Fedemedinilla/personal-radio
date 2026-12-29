@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { E2E_ENV } from '../playwright.config';
-import { atNoonInBuenosAires, enterAsElla, loginAsFede } from './helpers';
+import { atNoonInBuenosAires, enterAsElla, fakeNotes, loginAsFede } from './helpers';
 
 // Las cabeceras de seguridad sobre el build de producción, como las manda el servidor.
 
@@ -89,8 +89,7 @@ test.describe('Content-Security-Policy', () => {
   });
 
   test('Notas no la viola', async ({ page }) => {
-    const note = { id: '1', content: 'Comprar hilo verde', color: 'sage', status: 'pending', created_at: '2026-12-16T12:00:00Z', updated_at: '2026-12-16T12:00:00Z' };
-    await page.route('**/api/notes', (r) => r.fulfill({ json: { notes: [note] } }));
+    await fakeNotes(page, [{ content: 'Comprar hilo verde', color: 'sage' }]);
     await page.route('**/api/episodes', (r) => r.fulfill({ json: { episodes: [] } }));
     await enterAsElla(page);
     await expect(page.getByText('Comprar hilo verde')).toBeVisible();

@@ -1,16 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { enterAsElla, expectNoA11yViolations } from './helpers';
+import { enterAsElla, expectNoA11yViolations, fakeNotes } from './helpers';
+import { NOTE_COLORS } from '../src/lib/types';
 
 // Tema de noche: de 21 a 5 en Buenos Aires las tres pestañas pasan al bosque con ámbar.
 // axe revisa el contraste real de cada pantalla con los tokens de noche.
-const NOTES = ['butter', 'blush', 'sage', 'sky', 'lavender'].map((color, i) => ({
-  id: String(i + 1),
-  content: `Nota ${color}`,
-  color,
-  status: i === 0 ? 'included' : 'pending',
-  created_at: '2026-12-16T12:00:00Z',
-  updated_at: '2026-12-16T12:00:00Z',
-}));
+const NOTES = NOTE_COLORS.map((color) => ({ content: `Nota ${color}`, color }));
 
 const EPISODE = {
   id: 'e1',
@@ -24,7 +18,7 @@ const EPISODE = {
 
 async function at(page: Page, iso: string) {
   await page.clock.setFixedTime(new Date(iso));
-  await page.route('**/api/notes', (r) => r.fulfill({ json: { notes: NOTES } }));
+  await fakeNotes(page, NOTES);
   await page.route('**/api/episodes', (r) => r.fulfill({ json: { episodes: [EPISODE] } }));
 }
 

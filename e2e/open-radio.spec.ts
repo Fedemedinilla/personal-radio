@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { enterAsElla } from './helpers';
+import { enterAsElla, fakeNotes } from './helpers';
 
 // Los días de episodio la app abre en Radio (SPEC §5.1), con lo que decidió Federico el 19/12:
 // solo instalada, una vez por día y solo si el episodio de hoy ya salió.
@@ -21,7 +21,7 @@ async function setup(page: Page, { day, episodes, standalone = true }: { day: st
   if (standalone) {
     await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }));
   }
-  await page.route('**/api/notes', (r) => r.fulfill({ json: { notes: [] } }));
+  await fakeNotes(page);
   await page.route('**/api/episodes', (r) => r.fulfill({ json: { episodes: episodes.map(episode) } }));
 }
 

@@ -114,7 +114,8 @@ Subí el volumen y desactivá el modo silencio. Desde la app instalada:
 - [ ] **F1.** Nada queda tapado por la cámara de arriba ni por la barra de abajo.
 - [ ] **F2.** Al tocar el campo para escribir, la pantalla no hace zoom.
 - [ ] **F3.** Agregá una nota, cambiale el color, marcala como hecha y borrala.
-- [ ] **F4.** En una nota nueva no aparece la casilla «Para Fede».
+- [ ] **F4.** La primera vez aparece «Tus notas son solo tuyas» y después la clave. Guardala, anotá algo, cerrá la app y volvé a abrirla: la nota sigue ahí y no pide la clave.
+- [ ] **F5.** Antes de regalarla, en Notas tocá «Ver mi clave», guardala y abrí el link en otro navegador: pide la clave. Tocá «Perdí la clave» y borrá todo, así la primera clave la crea ella.
 - [ ] **F5.** Poné el bloqueo automático en 30 segundos (Ajustes, Pantalla y brillo). En Pausa empezá los 5 minutos y no toques nada. La pantalla no se apaga y al final dice «Terminaste los 5 minutos.» En apps instaladas esto anda [desde iOS 18.4](https://bugs.webkit.org/show_bug.cgi?id=254545).
 - [ ] **F6.** Empezá el «Rescate de 1 minuto», salí a otra app y volvé. La pantalla sigue sin apagarse.
 - [ ] **F7.** En Ajustes, Accesibilidad, Movimiento, activá «Reducir movimiento» y volvé a abrir la app. Las hojas y la planta de Pausa quedan quietas. Desactivalo.

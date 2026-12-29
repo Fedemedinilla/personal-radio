@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { atNoonInBuenosAires, enterAsElla, expectNoA11yViolations } from './helpers';
+import { atNoonInBuenosAires, enterAsElla, expectNoA11yViolations, fakeNotes } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await atNoonInBuenosAires(page);
-  await page.route('**/api/notes', (r) => r.fulfill({ json: { notes: [] } }));
+  await fakeNotes(page);
 });
 
 test('Pausa pasa axe y muestra el aviso', async ({ page }) => {

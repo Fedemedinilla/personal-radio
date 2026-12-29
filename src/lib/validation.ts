@@ -1,8 +1,6 @@
 import { ECDH } from 'node:crypto';
 import { z } from 'zod';
 import {
-  NOTE_COLORS,
-  NOTE_MAX_LENGTH,
   RECOMMENDATION_KINDS,
   RECOMMENDATION_NOTE_MAX_LENGTH,
   RECOMMENDATION_TITLE_MAX_LENGTH,
@@ -10,11 +8,11 @@ import {
   SONG_NOTE_MAX_LENGTH,
   SONG_TITLE_MAX_LENGTH,
   TOPIC_MAX_LENGTH,
-  type NewNoteInput,
   type NewRecommendationInput,
+  type NewSealedNoteInput,
   type NewSongInput,
   type NewTopicInput,
-  type NoteUpdateInput,
+  type NewVaultInput,
   type PushSubscriptionInput,
 } from './types';
 
@@ -29,22 +27,20 @@ const freeText = (max: number) =>
     .max(max)
     .refine((v) => !UNSTORABLE.test(v), 'Tiene un carácter que no se puede guardar');
 
-export const newNoteSchema = z
-  .object({
-    content: freeText(NOTE_MAX_LENGTH).min(1),
-    color: z.enum(NOTE_COLORS).default('butter'),
-  })
-  .strict() satisfies z.ZodType<NewNoteInput, unknown>;
+/** Texto cifrado en base64url (src/lib/vault.ts). El mismo formato lo exige la base. */
+const sealedText = (max: number) => z.string().min(40).max(max).regex(/^[\w-]+$/);
 
-export const noteUpdateSchema = z
-  .object({
-    status: z.enum(['pending', 'done']).optional(),
-    color: z.enum(NOTE_COLORS).optional(),
-  })
-  .strict()
-  .refine((v) => v.status !== undefined || v.color !== undefined, {
-    message: 'Mandá status o color',
-  }) satisfies z.ZodType<NoteUpdateInput, unknown>;
+export const newSealedNoteSchema = z
+  .object({ id: z.uuid(), vault_id: z.uuid(), payload: sealedText(6000) })
+  .strict() satisfies z.ZodType<NewSealedNoteInput, unknown>;
+
+export const sealedNoteUpdateSchema = z.object({ payload: sealedText(6000) }).strict();
+
+export const newVaultSchema = z
+  .object({ id: z.uuid(), key_check: sealedText(1000) })
+  .strict() satisfies z.ZodType<NewVaultInput, unknown>;
+
+export const vaultIdSchema = z.object({ id: z.uuid() }).strict();
 
 export const noteIdSchema = z.uuid();
 

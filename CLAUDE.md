@@ -12,7 +12,7 @@ PWA de regalo: tablero de notas más una radio privada de lunes, miércoles y vi
 1. **TypeScript estricto.** Sin `any`. Los tipos compartidos van en `src/lib/types.ts`.
 2. **Claude solo por `@fedemedinilla/claude-gateway`**, con tope de gasto. Nadie importa `@anthropic-ai/sdk` directo.
 3. **Seguridad.**
-   - `GET /api/notes` filtra siempre `author = 'ella'`.
+   - Las notas de ella se cifran en su teléfono (SPEC D12, `src/lib/vault.ts`). Ninguna ruta recibe el texto ni la clave, y no se mandan a Claude, a Google ni a los logs. Si eso cambia, cambia antes el mensaje de `src/components/PrivacyIntro.tsx`.
    - El PIN de `/fede` tiene límite de intentos.
    - El token de invitación se borra de la dirección apenas se guarda la cookie.
 4. **Scripts resilientes.** Sin calendario, sin intro ni outro, o sin temas cargados, el episodio sale igual. Cada paso deja su log (`[1/5] Fetching sources...`).

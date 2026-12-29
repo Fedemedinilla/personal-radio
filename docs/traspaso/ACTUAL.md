@@ -2,8 +2,12 @@
 
 ## Notas privadas (29/12/2026)
 
-- **Paso 1, este PR.** El episodio ya no lee las notas de ella (`src/lib/episode-sources.ts`, prompt `episode@7`) y se sacó el buzón «Para Fede» de la app, la API y `/fede`. La base no cambia: `notes.recipient` queda sin uso.
-- **Paso 2, en otro PR.** Cifrar las notas en el teléfono con una clave que solo tiene ella, y el mensaje de privacidad al abrir la app.
+- **Paso 1** (Fedemedinilla/personal-radio#56, mergeado en `6332da7`). El episodio ya no lee las notas de ella (`src/lib/episode-sources.ts`, prompt `episode@7`) y se sacó el buzón «Para Fede» de la app, la API y `/fede`. La base no cambia: `notes.recipient` queda sin uso.
+- **Paso 2, este PR.** Las notas se cifran en el teléfono (`src/lib/vault.ts`, AES-GCM de 256 bits) con una clave de 24 letras y números que solo tiene ella. Al abrir la app, `src/components/PrivacyIntro.tsx` cuenta qué pasa con las notas.
+- **La migración `20261229000000_private_notes.sql` ya está en la base real** desde el 29/12, con el OK de Federico. Sumó `note_vault` y `private_notes`, vacías, con RLS forzado y sin permisos para `anon` ni `authenticated`. No cambió ninguna tabla anterior.
+- **Cómo se deshace.** `drop table public.private_notes; drop table public.note_vault;`. Con la versión nueva publicada, primero hay que volver atrás el deploy, y se pierden las notas cifradas.
+- **La primera clave la tiene que crear ella.** Si Federico prueba en producción, después borra todo con «Perdí la clave» desde un navegador sin la clave.
+- **Safari y la app instalada no comparten la clave.** Si la crea en Safari y después instala la app, la app se la pide.
 - **Pendiente:** el 29/12 había una nota del tablero sin cifrar en la base real. No se leyó. Federico dice si es de prueba o hay que cifrarla.
 - **Choque a decidir:** `docs/plan-voz.md` prevé leer y agregar notas por voz, y mandarle mensajes a Federico. Con esta decisión, eso las mandaría a Google.
 
@@ -11,6 +15,7 @@
 
 - En la pregunta de la privacidad de las notas se decidió por: todas privadas, sin excepción; la radio no las usa y se va «Para Fede» (Federico, en la sesión, 29/12/2026).
 - En la pregunta de cómo entregarlo se decidió por: dos PR, primero sacar las notas de la radio y después el cifrado con el mensaje (Federico, en la sesión, 29/12/2026).
+- En la pregunta de la migración de las notas cifradas se decidió por: aplicarla en la base real antes del merge del paso 2 (Federico, en la sesión, 29/12/2026).
 
 ## Deploy en Vercel (24/12/2026)
 

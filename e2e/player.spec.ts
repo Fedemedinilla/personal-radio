@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { atNoonInBuenosAires, enterAsElla, expectNoA11yViolations, loginAsFede } from './helpers';
+import { atNoonInBuenosAires, enterAsElla, expectNoA11yViolations, fakeNotes, loginAsFede } from './helpers';
 
 // voz-1: un reproductor único para las tres pestañas. El audio es un tono generado acá, sin datos de nadie.
 function toneWav(seconds: number): Buffer {
@@ -57,7 +57,7 @@ async function setup(page: Page, { songSeconds = 'long', rejects = () => false, 
       original(action, handler);
     };
   });
-  await page.route('**/api/notes', (r) => r.fulfill({ json: { notes: [] } }));
+  await fakeNotes(page);
   await page.route('**/api/episodes', (r) => {
     calls.episodes++;
     const episode = (id: string, date: string, title: string) => ({
@@ -301,13 +301,7 @@ test.describe('cambiar de pestaña no corta nada', () => {
 const mini = (page: Page) => page.getByRole('region', { name: 'Lo que estás escuchando' });
 
 const eightNotes = async (page: Page) => {
-  await page.route('**/api/notes', (r) =>
-    r.fulfill({
-      json: {
-        notes: Array.from({ length: 8 }, (_, i) => ({ id: `${i}`, content: `Nota ${i}`, color: 'sage', status: 'pending', created_at: '2026-12-16T12:00:00Z', updated_at: '2026-12-16T12:00:00Z' })),
-      },
-    }),
-  );
+  await fakeNotes(page, Array.from({ length: 8 }, (_, i) => ({ content: `Nota ${i}`, color: 'sage' as const })));
 };
 
 test.describe('la barrita fuera de Radio', () => {
