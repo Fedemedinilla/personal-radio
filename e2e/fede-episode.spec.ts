@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations, loginAsFede } from './helpers';
 
-test.beforeEach(async ({ page, context, baseURL }) => {
+test.beforeEach(async ({ context, baseURL }) => {
   await loginAsFede(context, baseURL!);
-  await page.route('**/api/fede/inbox', (r) => r.fulfill({ json: { notes: [] } }));
 });
 
 test('«Generar episodio ahora» manda force y avisa que ya se está generando', async ({ page }) => {

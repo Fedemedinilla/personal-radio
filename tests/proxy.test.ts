@@ -47,7 +47,7 @@ describe('matriz de rutas por cookies', () => {
     ['/api/notes', { ninguna: '401', ella: 'pasa', admin: '401', vencida: '401', falsas: '401' }],
     ['/fede', { ninguna: pin, ella: pin, admin: 'pasa', vencida: pin, falsas: pin }],
     ['/fede/x', { ninguna: pin, ella: pin, admin: 'pasa', vencida: pin, falsas: pin }],
-    ['/api/fede/inbox', { ninguna: '401', ella: '401', admin: 'pasa', vencida: '401', falsas: '401' }],
+    ['/api/fede/topics', { ninguna: '401', ella: '401', admin: 'pasa', vencida: '401', falsas: '401' }],
     // Las cuatro públicas: las pantallas para entrar y las rutas que las atienden.
     ['/sin-acceso', { ninguna: 'pasa', ella: 'pasa', admin: 'pasa', vencida: 'pasa', falsas: 'pasa' }],
     ['/fede/ingresar', { ninguna: 'pasa', ella: 'pasa', admin: 'pasa', vencida: 'pasa', falsas: 'pasa' }],

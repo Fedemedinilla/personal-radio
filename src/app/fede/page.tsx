@@ -1,5 +1,4 @@
 import { FedeEpisodeButton } from '@/components/FedeEpisodeButton';
-import { FedeInbox } from '@/components/FedeInbox';
 import { RecommendationList, TopicList } from '@/components/FedeLists';
 import { FedeLogout } from '@/components/FedeLogout';
 import { FedeSongs } from '@/components/FedeSongs';
@@ -9,7 +8,6 @@ export default function AdminHome() {
     <main className="safe-area mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-6">
       <h1 className="font-serif text-3xl font-semibold">Panel de Fede</h1>
       <FedeEpisodeButton />
-      <FedeInbox />
       <TopicList />
       <RecommendationList />
       <FedeSongs />

@@ -5,24 +5,10 @@ import type { DocumentaryPick, EpisodeSources, Note, OnThisDayEvent, Recommendat
 import { genericTopicFor } from './wikipedia';
 
 // Las fuentes del episodio (SPEC §3). Ninguna corta el episodio: si una falla, deja su log y el
-// bloque se saltea. Las notas del bloque 2 quedan atadas a author = 'ella' y recipient = 'board'
-// (CLAUDE.md, regla 3): lo que ella manda al buzón «Para Fede» nunca entra en la radio.
-export const EPISODE_NOTES_LIMIT = 8;
+// bloque se saltea. Las notas de ella no son una fuente (SPEC D12):
+// de `notes` se lee solo la sorpresa, con author = 'fede'.
 
 type NoteRef = Pick<Note, 'id' | 'content'>;
-
-async function boardNotes(db: SupabaseClient): Promise<NoteRef[]> {
-  const { data, error } = await db
-    .from('notes')
-    .select('id, content')
-    .eq('author', 'ella')
-    .eq('recipient', 'board')
-    .eq('status', 'pending')
-    .order('created_at', { ascending: false })
-    .limit(EPISODE_NOTES_LIMIT);
-  if (error) throw new Error(error.message);
-  return (data ?? []) as NoteRef[];
-}
 
 async function surprise(db: SupabaseClient): Promise<NoteRef | null> {
   const { data, error } = await db
@@ -100,9 +86,8 @@ async function soft<T>(name: string, empty: T, run: () => Promise<T>, log: (line
 
 export async function fetchSources(deps: SourceDeps, date: string): Promise<EpisodeSources> {
   const { db, log } = deps;
-  const [weather, notes, surpriseNote, topics, nextRec, ctx, onThisDay] = await Promise.all([
+  const [weather, surpriseNote, topics, nextRec, ctx, onThisDay] = await Promise.all([
     soft('clima', null, () => deps.weather(date), log),
-    soft('notas', [], () => boardNotes(db), log),
     soft('sorpresa', null, () => surprise(db), log),
     soft('tema', [] as TopicRef[], () => nextTopics(db), log),
     soft('recomendación', null, () => nextRecommendation(db), log),
@@ -145,12 +130,11 @@ export async function fetchSources(deps: SourceDeps, date: string): Promise<Epis
 
   const has = (ok: boolean, detail: string) => (ok ? detail : 'sin datos, se saltea');
   log(`  clima: ${has(weather !== null, 'listo')}`);
-  log(`  notas: ${has(notes.length > 0, `${notes.length}`)}`);
   log(`  sorpresa: ${has(surpriseNote !== null, 'una')}`);
   // Sin el tema ni el artículo en el log: son gustos de ella y el log de Actions es público.
   log(`  dato curioso: ${has(fact !== null, fact?.generic ? 'tema genérico' : 'tema de la lista')}`);
   log(`  efemérides: ${has(onThisDay.length > 0, `${onThisDay.length}`)}`);
   log(`  recomendación: ${has(documentary !== null || recommendation !== null, documentary ? 'documental' : 'de la lista')}`);
   if (isPremiereDay(date)) log(`  estreno: ${has(premiere !== null, 'listo')}`);
-  return { date, weather, notes, surprise: surpriseNote, topic, fact, onThisDay, recommendation, documentary, premiere, context: ctx.trim() };
+  return { date, weather, surprise: surpriseNote, topic, fact, onThisDay, recommendation, documentary, premiere, context: ctx.trim() };
 }

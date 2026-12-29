@@ -125,7 +125,6 @@ test('/fede: subir un MP3 en tres pasos, verlo en la lista y pasa axe', async ({
   await loginAsFede(context, baseURL!);
   const steps: string[] = [];
   let songs: unknown[] = [];
-  await page.route('**/api/fede/inbox', (r) => r.fulfill({ json: { notes: [] } }));
   await page.route('**/api/fede/songs', async (r) => {
     if (r.request().method() === 'GET') return r.fulfill({ json: { songs } });
     const body = r.request().postDataJSON() as { title: string; size_bytes: number };

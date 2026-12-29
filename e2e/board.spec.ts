@@ -23,11 +23,11 @@ test('sin cookie se ve /sin-acceso, y pasa axe', async ({ page }) => {
   await expectNoA11yViolations(page);
 });
 
-test('tablero con notas: la píldora del episodio y axe', async ({ page }) => {
+test('tablero con notas: se ven, no hay casilla «Para Fede» y pasa axe', async ({ page }) => {
   await page.route('**/api/notes', (r) => r.fulfill({ json: { notes: NOTES } }));
   await enterAsElla(page);
   await expect(page.getByText('Comprar hilo verde')).toBeVisible();
-  await expect(page.getByText('En tu episodio')).toBeVisible();
+  await expect(page.getByText('Para Fede')).toHaveCount(0);
   await expectNoA11yViolations(page);
 });
 

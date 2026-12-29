@@ -1,5 +1,17 @@
 # Traspaso · personal-radio · publicada en Vercel, falta el episodio real
 
+## Notas privadas (29/12/2026)
+
+- **Paso 1, este PR.** El episodio ya no lee las notas de ella (`src/lib/episode-sources.ts`, prompt `episode@7`) y se sacó el buzón «Para Fede» de la app, la API y `/fede`. La base no cambia: `notes.recipient` queda sin uso.
+- **Paso 2, en otro PR.** Cifrar las notas en el teléfono con una clave que solo tiene ella, y el mensaje de privacidad al abrir la app.
+- **Pendiente:** el 29/12 había una nota del tablero sin cifrar en la base real. No se leyó. Federico dice si es de prueba o hay que cifrarla.
+- **Choque a decidir:** `docs/plan-voz.md` prevé leer y agregar notas por voz, y mandarle mensajes a Federico. Con esta decisión, eso las mandaría a Google.
+
+### Decisiones
+
+- En la pregunta de la privacidad de las notas se decidió por: todas privadas, sin excepción; la radio no las usa y se va «Para Fede» (Federico, en la sesión, 29/12/2026).
+- En la pregunta de cómo entregarlo se decidió por: dos PR, primero sacar las notas de la radio y después el cifrado con el mensaje (Federico, en la sesión, 29/12/2026).
+
 ## Deploy en Vercel (24/12/2026)
 
 La app está publicada en https://personal-radio-tau.vercel.app con las 5 claves.

@@ -25,6 +25,7 @@ El repo es **público**. Por eso ningún archivo lleva el nombre de la destinata
 - **D8 · Primero el MVP** (ver §6).
 - **D9 · Bienestar liviano, sin obligaciones.** Solo entran funciones que caben en el tablero o en la radio, o que no le piden nada a ella. No hay rachas, ni contadores que se reinician, ni avisos que ella no pidió. Ningún texto promete efectos clínicos.
 - **D10 · Nada íntimo en la base.** Federico puede leer toda la base con la service role, así que la app no guarda su ánimo, diarios emocionales ni registros de bienestar. Si algún día hace falta algo así, se queda solo en el teléfono.
+- **D12 · Las notas de ella son privadas** (Federico, 29/12/2026). No entran al episodio, no se mandan a Claude ni a Google y no hay buzón «Para Fede». El segundo paso las cifra en su teléfono con una clave que solo tiene ella.
 - **D11 · Naturaleza y verde.** La app tiene que sentirse como naturaleza, en el color, las ilustraciones y el movimiento (§5.2 y §6, etapa 4). Las ilustraciones son propias, en SVG, y las animaciones son livianas y respetan «Reducir movimiento».
 
 ## 3. Contenido del episodio
@@ -34,19 +35,18 @@ Son unos 5 minutos, entre 650 y 800 palabras, en castellano rioplatense.
 | # | Bloque | Fuente |
 |---|---|---|
 | 1 | El clima y qué ponerse, con sensación térmica y UV | Open-Meteo, CABA (-34.6037, -58.3816): `apparent_temperature`, `temperature_2m_max/min`, `uv_index_max`, `sunset` |
-| 2 | Sus notas pendientes (solo `author = 'ella'`) | Tablero |
-| 3 | Un dato curioso de un tema que le guste | El tema sale de `topics` (la carga Federico en `/fede`) o, si no hay, de una lista genérica en el código. El dato sale del artículo de Wikipedia en español sobre ese tema (radio-5) |
-| 4 | Una recomendación (canción, libro, peli, lugar) o un documental | Primero, lo que Federico cargó en `recommendations` y no salió. Si no queda nada sin usar, un documental de Wikipedia en español sobre uno de los `topics` (radio-7) |
-| 4b | Los viernes, una película estrenada en los últimos tres meses | Wikidata y su artículo de Wikipedia en español (radio-7) |
-| 5 | Qué pasó un día como hoy, o un dato del día | Feed «un día como hoy» de Wikipedia en español, sin hechos pesados (radio-6) |
-| 5b | Un momento lindo para saborear: una invitación corta a fijarse en algo agradable del día, o un rato de asombro (mirar el cielo al atardecer, una canción) | Claude, con el clima y la hora del atardecer |
-| 6 | El guiño sorpresa al cierre | Notas `author = 'fede'` pendientes |
+| 2 | Un dato curioso de un tema que le guste | El tema sale de `topics` (la carga Federico en `/fede`) o, si no hay, de una lista genérica en el código. El dato sale del artículo de Wikipedia en español sobre ese tema (radio-5) |
+| 3 | Una recomendación (canción, libro, peli, lugar) o un documental | Primero, lo que Federico cargó en `recommendations` y no salió. Si no queda nada sin usar, un documental de Wikipedia en español sobre uno de los `topics` (radio-7) |
+| 3b | Los viernes, una película estrenada en los últimos tres meses | Wikidata y su artículo de Wikipedia en español (radio-7) |
+| 4 | Qué pasó un día como hoy, o un dato del día | Feed «un día como hoy» de Wikipedia en español, sin hechos pesados (radio-6) |
+| 4b | Un momento lindo para saborear: una invitación corta a fijarse en algo agradable del día, o un rato de asombro (mirar el cielo al atardecer, una canción) | Claude, con el clima y la hora del atardecer |
+| 5 | El guiño sorpresa al cierre | Notas `author = 'fede'` pendientes |
 
 - Si un bloque no tiene datos, se saltea. El episodio sale igual.
 - **El documental lo elige Claude leyendo los resultados** (`src/lib/documentary.ts`). El código busca en Wikipedia y Claude elige uno, pide otra búsqueda o corta, hasta tres vueltas. Tiene que ser popular y fácil de ver. Quedan afuera el cine de autor, las rarezas, la propaganda, el negacionismo y lo violento. Si ninguno sirve, vuelve la recomendación que hace más que no sale. El elegido queda en `recommendations` como usado, así no se repite.
 - **El estreno lo elige Claude** con un criterio parecido (`src/lib/premieres.ts`), o ninguno. Wikidata no trae la fecha argentina, así que el guion no dice fecha ni dónde verla.
 - El calendario (D7) es un bloque más, y solo se suma si el interruptor está prendido.
-- Nada del trabajo. Si una nota parece de trabajo, el guion la menciona en una línea, como máximo.
+- Nada del trabajo.
 - Con calor fuerte o UV alto, el bloque 1 dice qué hacer (agua, sombra, horario) sin alarmar.
 - El bloque 5b no es gratitud obligatoria ni autoayuda. Si el día viene mal, se saltea.
 - Los bloques 3 y 5 usan solo el texto de su fuente: Claude no agrega datos de memoria. Si la fuente falla, el bloque se saltea.
@@ -89,9 +89,7 @@ Una barra fija abajo con tres pestañas, respetando el safe area: **Notas**, **R
 
 - **Notas (`/`):** el tablero.
   - Las notas llevan los cinco colores y un borde superior más oscuro. Se pueden marcar como hechas, cambiar de color y borrar.
-  - Una nota `included` muestra la píldora «En tu episodio», con un ícono de micrófono dibujado, no un emoji.
   - **Modo noche:** después de las 21, una tarjeta invita a anotar lo de mañana con el primer paso de cada cosa. La pantalla es oscura y cálida y cierra con «Listo, a dormir». Las notas quedan en el tablero.
-  - **Para Fede:** una casilla en la nota nueva la manda a Federico. No la ve en el tablero y le aparece a él en `/fede`.
 - **Radio:** la frase del día, el reproductor y el acordeón «Ver resumen escrito», más los episodios anteriores.
   - **Reproductor:** reproducir, pausar, ±15 s, velocidad 1x / 1.25x / 1.5x y una barra táctil.
   - **Media Session API** sobre un `<audio>` (no Web Audio), para que en la pantalla bloqueada aparezcan el título y los controles.
@@ -104,7 +102,7 @@ Una barra fija abajo con tres pestañas, respetando el safe area: **Notas**, **R
 - **Bienvenida:** aparece solo si la app se abre en una pestaña de Safari y no instalada. Son tres pasos para agregarla a la pantalla de inicio. Los avisos no se piden acá.
 - **`/sin-acceso`:** permite pegar el link de invitación.
 - **`/fede`:**
-  - notas secretas y lo que ella le manda;
+  - notas secretas;
   - listas de temas y recomendaciones;
   - «Tus canciones»: subir un MP3, ordenarlas y borrarlas. El archivo sube directo a Storage con una dirección firmada, porque Vercel corta los pedidos de más de 4,5 MB;
   - el interruptor del calendario y el contexto personal;
@@ -156,7 +154,7 @@ Por etapas. Cada etapa cierra con `npm run build` y `npx tsc --noEmit` en verde,
    - La barra de tres pestañas y la bienvenida para instalar la app.
    - El modo noche del tablero.
    - Pausa: el suspiro cíclico con Wake Lock.
-   - El buzón «Para Fede»: una migración que suma el destinatario a `notes`, con RLS y pgTAP, y el filtro de `GET /api/notes` que se mantiene.
+   - El buzón «Para Fede» (se sacó el 29/12/2026, D12): una migración que suma el destinatario a `notes`, con RLS y pgTAP, y el filtro de `GET /api/notes` que se mantiene.
 4. **Diseño e ilustración: naturaleza y verde (D11).** Puede ir en paralelo con la etapa 3, y conviene que la paleta y los íconos lleguen antes que las pantallas nuevas.
    - **Paleta botánica:** verdes de hoja y musgo como acento; la tinta queda para el texto. Todo con contraste AA, y también el modo noche, que pasa a «bosque de noche».
    - **Ilustraciones propias en SVG:** hojas, helechos y ramas para los bordes de las pantallas, los vacíos («No tenés nada pendiente»), la bienvenida y el ícono de la app. Nada de bancos de imágenes.

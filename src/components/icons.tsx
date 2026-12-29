@@ -47,7 +47,7 @@ export function IconSprout(props: IconProps) {
   );
 }
 
-/** Micrófono con una hoja en el pie: "En tu episodio". */
+/** Micrófono con una hoja en el pie. Lo va a usar la voz (docs/plan-voz.md). */
 export function IconMic(props: IconProps) {
   return (
     <Icon {...props}>

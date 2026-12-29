@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { WikiArticle } from './types';
 
-// Bloque 3 del episodio (SPEC §3, radio-5): el dato curioso sale del artículo de Wikipedia en
+// Bloque 2 del episodio (SPEC §3, radio-5): el dato curioso sale del artículo de Wikipedia en
 // español sobre el tema, no de la memoria de Claude. Sin clave. Todo lo que no es la llamada es
 // puro y se prueba con respuestas guardadas. Si algo falla, fetchArticle devuelve null y el
 // bloque se saltea (CLAUDE.md, regla 4).

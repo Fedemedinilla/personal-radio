@@ -72,7 +72,7 @@ Sin `GEMINI_API_KEY` el episodio sale solo escrito, sin audio.
 - [ ] **C3. Una canción.** Bajala de Suno en MP3, de hasta 20 MB. En `/fede` elegí el archivo, poné el título y tocá **Subir canción**. Tiene que decir «Canción subida. Ya aparece en Radio.» Después probá una de **más de 5 MB**: confirma que la subida no pasa por Vercel, que corta en 4,5 MB.
   - Empezá a subir otra y cerrá la pestaña antes de que termine. Volvé a `/fede`: dice «A medio subir». Tocá **Borrar** y después **Sí, borrar**. Si responde «No se borró», anotalo.
 - [ ] **C4. Temas y recomendaciones** (opcional). Si no hay, el episodio saltea esos bloques.
-- [ ] **C5. El episodio.** Antes, borrá del tablero las notas de prueba: **las pendientes entran al episodio**.
+- [ ] **C5. El episodio.** Las notas del tablero no entran al episodio.
   - Tocá **Generar episodio ahora**. Tiene que decir «Listo, se está generando. En unos minutos aparece en Radio.» En Radio aparece recién el día que le toca, según el calendario de arriba.
   - Para elegir la fecha: en GitHub, **Actions**, **Episodio**, **Run workflow**, y escribí por ejemplo `2026-12-23`.
 - [ ] **C6.** En GitHub, **Actions**, la corrida «Episodio» termina en verde. Si queda en rojo, abrila y pasale a Claude el paso que falló. **Verde no alcanza:** abrí el paso «Armar el episodio» y buscá «audio subido» y «Listo: episodio». Si dice «sale sin audio», falló la voz. Si dice «Nada que hacer», ya existía.
@@ -114,7 +114,7 @@ Subí el volumen y desactivá el modo silencio. Desde la app instalada:
 - [ ] **F1.** Nada queda tapado por la cámara de arriba ni por la barra de abajo.
 - [ ] **F2.** Al tocar el campo para escribir, la pantalla no hace zoom.
 - [ ] **F3.** Agregá una nota, cambiale el color, marcala como hecha y borrala.
-- [ ] **F4.** Mandá una nota con «Para Fede» marcado. Dice «Se la mandaste a Fede.», no queda en el tablero y aparece en `/fede`.
+- [ ] **F4.** En una nota nueva no aparece la casilla «Para Fede».
 - [ ] **F5.** Poné el bloqueo automático en 30 segundos (Ajustes, Pantalla y brillo). En Pausa empezá los 5 minutos y no toques nada. La pantalla no se apaga y al final dice «Terminaste los 5 minutos.» En apps instaladas esto anda [desde iOS 18.4](https://bugs.webkit.org/show_bug.cgi?id=254545).
 - [ ] **F6.** Empezá el «Rescate de 1 minuto», salí a otra app y volvé. La pantalla sigue sin apagarse.
 - [ ] **F7.** En Ajustes, Accesibilidad, Movimiento, activá «Reducir movimiento» y volvé a abrir la app. Las hojas y la planta de Pausa quedan quietas. Desactivalo.

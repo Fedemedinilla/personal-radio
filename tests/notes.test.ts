@@ -4,8 +4,6 @@ import {
   createBoardNote,
   deleteBoardNote,
   listBoardNotes,
-  listFedeInbox,
-  sendNoteToFede,
   updateBoardNote,
 } from '@/lib/notes';
 
@@ -78,28 +76,5 @@ describe('notas del tablero', () => {
     const del = fakeDb({ data: [], error: null });
     await deleteBoardNote(del.db, 'id-2');
     expect(has(del.calls, 'eq', 'recipient', 'board')).toBe(true);
-  });
-
-  it('crear una nota del tablero la manda al tablero', async () => {
-    const { db, calls } = fakeDb({ data: { id: '1' }, error: null });
-    await createBoardNote(db, { content: 'hola', color: 'sky', forFede: false });
-    expect(has(calls, 'insert', { content: 'hola', color: 'sky', author: 'ella' })).toBe(true);
-  });
-});
-
-describe('buzón Para Fede', () => {
-  it('mandar al buzón fuerza author = ella y recipient = fede, y no devuelve el texto', async () => {
-    const { db, calls } = fakeDb({ data: { id: '9' }, error: null });
-    expect(await sendNoteToFede(db, 'gracias por el mate')).toEqual({ id: '9' });
-    expect(has(calls, 'insert', { content: 'gracias por el mate', author: 'ella', recipient: 'fede' })).toBe(true);
-    expect(has(calls, 'select', 'id')).toBe(true);
-  });
-
-  it('el panel de Fede lee solo el buzón, lo más nuevo primero', async () => {
-    const { db, calls } = fakeDb({ data: [], error: null });
-    await listFedeInbox(db);
-    expect(has(calls, 'eq', 'recipient', 'fede')).toBe(true);
-    expect(has(calls, 'eq', 'author', 'ella')).toBe(true);
-    expect(has(calls, 'order', 'created_at', { ascending: false })).toBe(true);
   });
 });
