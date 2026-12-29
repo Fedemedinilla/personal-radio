@@ -3,42 +3,42 @@
 export const NOTE_COLORS = ['butter', 'blush', 'sage', 'sky', 'lavender'] as const;
 export type NoteColor = (typeof NOTE_COLORS)[number];
 
-export const NOTE_AUTHORS = ['ella', 'fede'] as const;
-export type NoteAuthor = (typeof NOTE_AUTHORS)[number];
-
-export const NOTE_STATUSES = ['pending', 'included', 'done'] as const;
-export type NoteStatus = (typeof NOTE_STATUSES)[number];
-
-export const NOTE_RECIPIENTS = ['board', 'fede'] as const;
-/** fede: el buzón «Para Fede», que se sacó el 29/12/2026 (SPEC D12). La columna sigue en la base. */
-export type NoteRecipient = (typeof NOTE_RECIPIENTS)[number];
-
 export const NOTE_MAX_LENGTH = 500;
 
+/** La tabla `notes`: quedó solo para la sorpresa de fede al cierre del episodio. */
 export interface Note {
   id: string;
   content: string;
-  color: NoteColor;
-  author: NoteAuthor;
-  status: NoteStatus;
-  recipient: NoteRecipient;
-  episode_id: string | null;
-  created_at: string;
-  updated_at: string;
+  status: 'pending' | 'included' | 'done';
 }
 
-/** Lo que ve el tablero: nunca lleva author, siempre es 'ella'. */
-export type BoardNote = Pick<Note, 'id' | 'content' | 'color' | 'status' | 'created_at' | 'updated_at'>;
-
-export interface NewNoteInput {
+/** Una nota del tablero, ya abierta. Solo existe en el teléfono: al servidor va cifrada (SPEC D12). */
+export interface BoardNote {
+  id: string;
   content: string;
   color: NoteColor;
+  status: 'pending' | 'done';
 }
 
-/** El tablero solo puede marcar como hecha o volver a pendiente; 'included' es de la sorpresa de fede. */
-export interface NoteUpdateInput {
-  status?: Extract<NoteStatus, 'pending' | 'done'>;
-  color?: NoteColor;
+export type NoteChange = Partial<Pick<BoardNote, 'color' | 'status'>>;
+
+/** Lo que el servidor sabe de la clave de las notas: con esto no se puede deducir. */
+export interface NoteVault {
+  id: string;
+  /** Un texto fijo cifrado con la clave, para comprobar que es la correcta. */
+  key_check: string;
+}
+
+export type NewVaultInput = NoteVault;
+
+/** Una nota como la guarda el servidor. */
+export interface SealedNote {
+  id: string;
+  payload: string;
+}
+
+export interface NewSealedNoteInput extends SealedNote {
+  vault_id: string;
 }
 
 export interface Episode {

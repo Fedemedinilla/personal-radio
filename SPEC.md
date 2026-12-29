@@ -25,7 +25,7 @@ El repo es **público**. Por eso ningún archivo lleva el nombre de la destinata
 - **D8 · Primero el MVP** (ver §6).
 - **D9 · Bienestar liviano, sin obligaciones.** Solo entran funciones que caben en el tablero o en la radio, o que no le piden nada a ella. No hay rachas, ni contadores que se reinician, ni avisos que ella no pidió. Ningún texto promete efectos clínicos.
 - **D10 · Nada íntimo en la base.** Federico puede leer toda la base con la service role, así que la app no guarda su ánimo, diarios emocionales ni registros de bienestar. Si algún día hace falta algo así, se queda solo en el teléfono.
-- **D12 · Las notas de ella son privadas** (Federico, 29/12/2026). No entran al episodio, no se mandan a Claude ni a Google y no hay buzón «Para Fede». El segundo paso las cifra en su teléfono con una clave que solo tiene ella.
+- **D12 · Las notas de ella son privadas** (Federico, 29/12/2026). No entran al episodio, no se mandan a Claude ni a Google y no hay buzón «Para Fede». Se cifran en su teléfono con una clave que solo tiene ella (`src/lib/vault.ts`), y el servidor guarda texto que no puede leer. Si la pierde, no se recuperan. Lo que se ve desde afuera es cuántas notas hay, cuándo se crearon y su tamaño redondeado. El límite es que la app la publica Federico: la protección vale mientras el código sea este.
 - **D11 · Naturaleza y verde.** La app tiene que sentirse como naturaleza, en el color, las ilustraciones y el movimiento (§5.2 y §6, etapa 4). Las ilustraciones son propias, en SVG, y las animaciones son livianas y respetan «Reducir movimiento».
 
 ## 3. Contenido del episodio
@@ -79,7 +79,10 @@ Va en `supabase/migrations/`, con RLS en cada tabla y un test pgTAP por tabla: u
 - `pin_attempts` (nueva): `ip_hash`, `attempted_at`, para el límite de D6.
 - `songs` (radio-8): `id`, `title`, `note`, `audio_path` (ruta en el bucket privado `songs-audio`, solo MP3 y hasta 20 MB), `duration_sec`, `position`, `status` (`pending`, `ready`), `created_at`. Ella ve solo las `ready`.
 
-`GET /api/notes` filtra siempre `author = 'ella'`: las notas sorpresa no se ven antes de que salgan en el episodio.
+- `note_vault` (D12, una fila): `id`, `key_check`, `created_at`. Sirve para comprobar la clave de las notas. La clave nunca llega al servidor.
+- `private_notes` (D12): `id`, `vault_id`, `payload` (el texto, el color y si está hecha, cifrados), `created_at`. Al borrar la clave se borran sus notas.
+
+`notes` queda solo para la sorpresa de Fede (`author = 'fede'`). Ninguna ruta de la app la muestra antes de que salga en el episodio.
 
 ## 5. Pantallas
 
@@ -87,7 +90,9 @@ Va en `supabase/migrations/`, con RLS en cada tabla y un test pgTAP por tabla: u
 
 Una barra fija abajo con tres pestañas, respetando el safe area: **Notas**, **Radio** y **Pausa**. Los días de episodio, la app abre en Radio.
 
+- **Mensaje de privacidad (D12):** lo primero que se ve al abrir la app, una sola vez. Dice qué pasa con las notas. Cada frase tiene que ser cierta con el código como está.
 - **Notas (`/`):** el tablero.
+  - **La clave (D12):** la primera vez la app la muestra y pide guardarla. En otro teléfono la pide. «Perdí la clave» borra las notas y empieza de nuevo. «Ver mi clave» queda al pie.
   - Las notas llevan los cinco colores y un borde superior más oscuro. Se pueden marcar como hechas, cambiar de color y borrar.
   - **Modo noche:** después de las 21, una tarjeta invita a anotar lo de mañana con el primer paso de cada cosa. La pantalla es oscura y cálida y cierra con «Listo, a dormir». Las notas quedan en el tablero.
 - **Radio:** la frase del día, el reproductor y el acordeón «Ver resumen escrito», más los episodios anteriores.

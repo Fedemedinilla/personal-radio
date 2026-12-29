@@ -1,12 +1,10 @@
 import { NextRequest } from 'next/server';
 import { describe, expect, it, vi } from 'vitest';
-import { ACCESS_COOKIE, accessCookieValue } from '@/lib/auth';
+import { ADMIN_COOKIE, adminCookieValue } from '@/lib/auth';
 import {
-  newNoteSchema,
   newRecommendationSchema,
   newSongSchema,
   newTopicSchema,
-  noteUpdateSchema,
   pinSchema,
 } from '@/lib/validation';
 
@@ -18,30 +16,6 @@ vi.mock('@/lib/supabase', () => ({
 }));
 
 describe('validación', () => {
-  it('una nota nueva no puede elegir autor ni estado', () => {
-    expect(newNoteSchema.safeParse({ content: 'x', color: 'sky', author: 'fede' }).success).toBe(false);
-    expect(newNoteSchema.safeParse({ content: 'x', status: 'included' }).success).toBe(false);
-    expect(newNoteSchema.parse({ content: '  pan  ' })).toEqual({ content: 'pan', color: 'butter' });
-  });
-
-  it('rechaza notas vacías, largas o de color desconocido', () => {
-    expect(newNoteSchema.safeParse({ content: '   ' }).success).toBe(false);
-    expect(newNoteSchema.safeParse({ content: 'a'.repeat(501) }).success).toBe(false);
-    expect(newNoteSchema.safeParse({ content: 'x', color: 'rojo' }).success).toBe(false);
-  });
-
-  it('una nota nueva no puede ir a otro destinatario', () => {
-    expect(newNoteSchema.safeParse({ content: 'x', forFede: true }).success).toBe(false);
-    expect(newNoteSchema.safeParse({ content: 'x', recipient: 'fede' }).success).toBe(false);
-  });
-
-  it('el tablero no puede marcar una nota como included', () => {
-    expect(noteUpdateSchema.safeParse({ status: 'included' }).success).toBe(false);
-    expect(noteUpdateSchema.safeParse({}).success).toBe(false);
-    expect(noteUpdateSchema.safeParse({ status: 'done' }).success).toBe(true);
-    expect(noteUpdateSchema.safeParse({ color: 'sage' }).success).toBe(true);
-  });
-
   it('el PIN son 4 dígitos', () => {
     expect(pinSchema.safeParse({ pin: '1234' }).success).toBe(true);
     expect(pinSchema.safeParse({ pin: '12345' }).success).toBe(false);
@@ -53,7 +27,6 @@ describe('carácter nulo (U+0000), que Postgres no guarda', () => {
   const NUL = 'a\u0000b';
   const song = { title: 'tema', size_bytes: 10 };
   const cases = [
-    { name: 'nota', schema: newNoteSchema, ok: { content: 'ab' }, bad: { content: NUL } },
     { name: 'tema', schema: newTopicSchema, ok: { topic: 'ab' }, bad: { topic: NUL } },
     {
       name: 'título de recomendación',
@@ -77,7 +50,7 @@ describe('carácter nulo (U+0000), que Postgres no guarda', () => {
   });
 
   it('los saltos de línea y los emojis siguen entrando', () => {
-    expect(newNoteSchema.parse({ content: 'pan\n\tleche 🌿' }).content).toBe('pan\n\tleche 🌿');
+    expect(newTopicSchema.parse({ topic: 'pan\n\tleche 🌿' }).topic).toBe('pan\n\tleche 🌿');
   });
 
   // JSON.stringify lo manda como \ud83d y Postgres no lo acepta en un json: también era un 500.
@@ -88,16 +61,16 @@ describe('carácter nulo (U+0000), que Postgres no guarda', () => {
     expect(schema.safeParse(withHalf('\\ud83c\\udf3f')).success).toBe(true);
   });
 
-  it('POST /api/notes responde 400, no 500', async () => {
+  it('POST /api/fede/topics responde 400, no 500', async () => {
     process.env.COOKIE_SECRET = 'test-secret';
-    process.env.APP_ACCESS_TOKEN = 'token-de-prueba-0123456789abcdef0';
-    const cookie = `${ACCESS_COOKIE}=${await accessCookieValue('test-secret', process.env.APP_ACCESS_TOKEN)}`;
-    const { POST } = await import('@/app/api/notes/route');
+    process.env.ADMIN_PIN = '4321';
+    const cookie = `${ADMIN_COOKIE}=${await adminCookieValue('test-secret', '4321', Date.now())}`;
+    const { POST } = await import('@/app/api/fede/topics/route');
     const res = await POST(
-      new NextRequest('http://localhost/api/notes', {
+      new NextRequest('http://localhost/api/fede/topics', {
         method: 'POST',
         headers: { 'content-type': 'application/json', cookie },
-        body: JSON.stringify({ content: NUL }),
+        body: JSON.stringify({ topic: NUL }),
       }),
     );
     expect(res.status).toBe(400);

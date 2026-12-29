@@ -1,13 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { atNoonInBuenosAires, enterAsElla } from './helpers';
+import { atNoonInBuenosAires, enterAsElla, fakeNotes } from './helpers';
 
 // Movimiento de toda la app (SPEC §5.2): sutil, sin trabar el toque siguiente y apagado con «Reducir movimiento».
-const note = (id: string, content: string) => ({ id, content, color: 'butter', status: 'pending', created_at: '2026-12-16T12:00:00Z' });
+const note = (content: string) => ({ content, color: 'butter' as const });
 
 async function openBoard(page: Page) {
   await atNoonInBuenosAires(page);
-  await page.route('**/api/notes', (r) => r.fulfill({ json: { notes: [note('n1', 'Regar las plantas'), note('n2', 'Llamar al vete')] } }));
-  await page.route('**/api/notes/*', (r) => r.fulfill({ status: 204 }));
+  await fakeNotes(page, [note('Regar las plantas'), note('Llamar al vete')]);
   await enterAsElla(page);
   await expect(page.getByText('Llamar al vete')).toBeVisible();
 }

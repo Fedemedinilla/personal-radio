@@ -49,7 +49,7 @@ left join (values
 where r.relkind in ('r', 'p')
   and has_table_privilege('service_role', r.oid, p.permiso) <> (e.nombre is null or p.permiso = any (e.permitidos));
 
-select ok((select count(*) from relaciones) >= 13, 'el recorrido ve las tablas de public');
+select ok((select count(*) from relaciones) >= 15, 'el recorrido ve las tablas de public');
 select is_empty('select * from sin_rls', 'todas las tablas de public tienen RLS activado y forzado');
 select is_empty(
   $$ select tablename, policyname from pg_policies where schemaname = 'public' $$,

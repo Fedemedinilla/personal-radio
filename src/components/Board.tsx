@@ -1,33 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { NOTE_COLORS, NOTE_MAX_LENGTH, type BoardNote, type NoteColor, type NoteUpdateInput } from '@/lib/types';
+import { NOTE_COLORS, NOTE_MAX_LENGTH, type BoardNote, type NoteColor, type NoteChange } from '@/lib/types';
 import { fadeOut, glide, layoutOf, prefersMotion, type Layout } from '@/lib/motion';
 import { isNightTime, nightKey } from '@/lib/night';
+import { addNote, loadNotes, removeNote, saveNote, type Loaded } from '@/lib/notes-client';
 import { IconCheck, IconLeaf } from './icons';
 import { FernFrond, SeedSprout } from './illustrations';
 import { NightMode, NightPrompt } from './NightMode';
+import { NewNotesKey, OpenNotesKey, ShowNotesKey } from './NotesKey';
 import { NOTE_STYLES } from './noteColors';
 
 type LoadState = 'loading' | 'ready' | 'error';
 type FallingLeaf = { key: number; x: number; y: number };
-
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
-    ...init,
-    headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
-    cache: 'no-store',
-  });
-  if (res.status === 401) {
-    window.location.reload();
-    throw new Error('Sin acceso');
-  }
-  if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(body?.error ?? 'No se pudo guardar');
-  }
-  return (res.status === 204 ? null : await res.json()) as T;
-}
 
 function todayLabel(): string {
   const label = new Intl.DateTimeFormat('es-AR', {
@@ -79,6 +64,8 @@ function dismissNight() {
 export function Board() {
   const [notes, setNotes] = useState<BoardNote[]>([]);
   const [state, setState] = useState<LoadState>('loading');
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const session = loaded?.kind === 'open' ? loaded.session : null;
   const [error, setError] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
   // La fecha es del cliente: el HTML se prerenderiza en el build y no puede traerla.
@@ -110,38 +97,30 @@ export function Board() {
     setFalling((prev) => [...prev, { key, x: from.left + 8, y: from.top + from.height / 2 - 10 }]);
   }
 
-  const load = useCallback(() => {
-    return api<{ notes: BoardNote[] }>('/api/notes').then(
-      (data) => {
-        setNotes(data.notes);
-        setState('ready');
-      },
-      () => setState('error'),
-    );
+  const show = useCallback((data: Loaded) => {
+    setLoaded(data);
+    setNotes(data.kind === 'open' ? data.notes : []);
+    setState('ready');
   }, []);
+
+  const load = useCallback(() => loadNotes().then(show, () => setState('error')), [show]);
 
   useEffect(() => {
     let active = true;
-    api<{ notes: BoardNote[] }>('/api/notes').then(
-      (data) => {
-        if (!active) return;
-        setNotes(data.notes);
-        setState('ready');
-      },
+    loadNotes().then(
+      (data) => active && show(data),
       () => active && setState('error'),
     );
     return () => {
       active = false;
     };
-  }, []);
+  }, [show]);
 
   async function add(content: string, color: NoteColor): Promise<boolean> {
+    if (!session) return false;
     setError(null);
     try {
-      const { note } = await api<{ note: BoardNote }>('/api/notes', {
-        method: 'POST',
-        body: JSON.stringify({ content, color }),
-      });
+      const note = await addNote(session, content, color);
       keepLayout();
       setNotes((prev) => [note, ...prev]);
       return true;
@@ -151,17 +130,16 @@ export function Board() {
     }
   }
 
-  async function update(id: string, change: NoteUpdateInput) {
+  async function update(id: string, change: NoteChange) {
     const before = notes;
+    const note = notes.find((n) => n.id === id);
+    if (!session || !note) return;
+    const changed = { ...note, ...change };
     setError(null);
     keepLayout();
-    setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...change } : n)));
+    setNotes((prev) => prev.map((n) => (n.id === id ? changed : n)));
     try {
-      const { note } = await api<{ note: BoardNote }>(`/api/notes/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(change),
-      });
-      setNotes((prev) => prev.map((n) => (n.id === id ? note : n)));
+      await saveNote(session, changed);
     } catch (e) {
       setNotes(before);
       setError(e instanceof Error ? e.message : 'No se pudo guardar');
@@ -174,7 +152,7 @@ export function Board() {
     keepLayout();
     setNotes((prev) => prev.filter((n) => n.id !== id));
     try {
-      await api<null>(`/api/notes/${id}`, { method: 'DELETE' });
+      await removeNote(id);
     } catch (e) {
       setNotes(before);
       setError(e instanceof Error ? e.message : 'No se pudo borrar');
@@ -197,9 +175,16 @@ export function Board() {
         <h1 className="relative font-serif text-3xl font-semibold tracking-tight">Tus notas</h1>
       </header>
 
-      {showNightPrompt && !nightOpen && <NightPrompt onOpen={() => setNightOpen(true)} onDismiss={dismissNight} />}
+      {session && showNightPrompt && !nightOpen && <NightPrompt onOpen={() => setNightOpen(true)} onDismiss={dismissNight} />}
 
-      <Composer onAdd={add} />
+      {session && <Composer onAdd={add} />}
+      {loaded?.kind === 'new' && <NewNotesKey onReady={load} />}
+      {loaded?.kind === 'locked' && <OpenNotesKey vault={loaded.vault} onReady={load} />}
+      {loaded?.kind === 'open' && loaded.unreadable > 0 && (
+        <p role="status" className="rounded-xl bg-blush px-4 py-3 text-sm">
+          {loaded.unreadable === 1 ? 'Hay una nota dañada que no se puede abrir.' : `Hay ${loaded.unreadable} notas dañadas que no se pueden abrir.`}
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="rounded-xl bg-blush px-4 py-3 text-sm">
@@ -225,7 +210,7 @@ export function Board() {
         </div>
       )}
 
-      {state === 'ready' && open.length === 0 && (
+      {state === 'ready' && session && open.length === 0 && (
         <div className="flex flex-col items-center gap-2 py-6 text-center text-muted">
           <SeedSprout className="size-20 text-moss" />
           <p>No tenés nada pendiente. Anotá lo primero que se te cruce.</p>
@@ -257,6 +242,8 @@ export function Board() {
           )}
         </section>
       )}
+
+      {session && <ShowNotesKey code={session.code} />}
 
       {falling.map((leaf) => (
         <span
@@ -349,7 +336,7 @@ function NoteCard({
   onDone,
 }: {
   note: BoardNote;
-  onUpdate: (id: string, change: NoteUpdateInput) => void;
+  onUpdate: (id: string, change: NoteChange) => void;
   onRemove: (id: string) => void;
   onDone?: (from: DOMRect) => void;
 }) {

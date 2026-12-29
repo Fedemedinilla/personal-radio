@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Worker } from '@playwright/test';
-import { atNoonInBuenosAires, enterAsElla, expectNoA11yViolations } from './helpers';
+import { atNoonInBuenosAires, enterAsElla, expectNoA11yViolations, fakeNotes } from './helpers';
 
 // El aviso de la mañana. Suscribirse de verdad necesita el servicio de avisos, así que eso va simulado;
 // el service worker, la notificación y la tarjeta son los reales.
@@ -14,7 +14,7 @@ async function openRadio(page: Page, opts: { publicKey?: string | null; permissi
   await atNoonInBuenosAires(page);
   await page.route('**/api/episodes', (r) => r.fulfill({ json: { episodes: [] } }));
   await page.route('**/api/songs', (r) => r.fulfill({ json: { songs: [] } }));
-  await page.route('**/api/notes', (r) => r.fulfill({ json: { notes: [] } }));
+  await fakeNotes(page);
   await page.route('**/api/push', (r) => {
     const method = r.request().method();
     if (method === 'GET') return r.fulfill({ json: { publicKey: opts.publicKey === undefined ? KEY : opts.publicKey } });
