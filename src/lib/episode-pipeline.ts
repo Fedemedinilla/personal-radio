@@ -67,7 +67,7 @@ const KNOWN_CAUSE = new RegExp(
 
 /**
  * Un error, para el log público: paso, código y estado, nunca el texto de un servicio externo, que
- * puede citar las notas o el guion. En los errores propios ese texto va después de «: ».
+ * puede citar la sorpresa o el guion. En los errores propios ese texto va después de «: ».
  */
 export function describeError(err: unknown): string {
   if (err instanceof VoiceError) {
@@ -222,14 +222,15 @@ async function publish(
   if (error || !data) throw new Error(`[episodio] no se pudo guardar el episodio (${error ? dbDetail(error.code, status) : 'sin fila'})`);
   const episodeId = (data as { id: string }).id;
 
-  // Recién con el episodio guardado se marcan las notas: si algo falló antes, siguen pendientes.
-  const noteIds = [...sources.notes.map((n) => n.id), ...(sources.surprise ? [sources.surprise.id] : [])];
+  // Recién con el episodio guardado se marca la sorpresa: si algo falló antes, sigue pendiente.
   const topicIds = [...new Set([sources.topic?.id, sources.documentary?.topic?.id].filter((id) => id !== undefined))];
   const now = deps.now().toISOString();
   const steps: [string, PromiseLike<{ error: { code: string } | null; status: number }> | null][] = [
     [
-      'notas',
-      noteIds.length > 0 ? db.from('notes').update({ status: 'included', episode_id: episodeId }).in('id', noteIds) : null,
+      'sorpresa',
+      sources.surprise
+        ? db.from('notes').update({ status: 'included', episode_id: episodeId }).eq('id', sources.surprise.id)
+        : null,
     ],
     ['tema', topicIds.length > 0 ? db.from('topics').update({ last_used_at: now }).in('id', topicIds) : null],
     [
@@ -254,7 +255,7 @@ async function publish(
     const { error: stepError, status: stepStatus } = await step;
     if (stepError) throw new Error(`[episodio] el episodio quedó guardado, pero no se pudo marcar ${name} (${dbDetail(stepError.code, stepStatus)})`);
   }
-  deps.log(`  episodio guardado; ${noteIds.length} notas marcadas como incluidas`);
+  deps.log('  episodio guardado');
   return episodeId;
 }
 

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { WikiArticle } from './types';
 import { extractUrl, parseExtract, WIKIPEDIA_API, wikipediaGet, type WikipediaFetch } from './wikipedia';
 
-// El documental del bloque 4 (SPEC §3). La búsqueda de Wikipedia sola trae cualquier cosa: con
+// El documental del bloque 3 (SPEC §3). La búsqueda de Wikipedia sola trae cualquier cosa: con
 // «medieval» devolvió propaganda nazi. Por eso Claude lee cada tanda de resultados y elige uno, pide
 // otra búsqueda o corta. Las búsquedas las hace el código: el gateway no manda herramientas.
 //

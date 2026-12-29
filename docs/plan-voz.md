@@ -24,6 +24,8 @@ Para agregar una función: un archivo, una línea en el registro y su test. Si n
 - otro test recorre el registro y falla si hay nombres repetidos, una descripción vacía o un esquema que no se puede declarar;
 - `docs/agregar-funcion-de-voz.md` explica los pasos con un ejemplo real.
 
+> **A revisar antes de voz-2** (29/12/2026). Las notas pasaron a ser privadas (SPEC D12), y eso choca con leerlas o agregarlas por voz y con mandarle mensajes a Federico: el audio va a Google. Falta que Federico decida qué queda.
+
 ## Decisiones (Federico, 22/12/2026)
 
 1. **Motor:** Gemini Live (`gemini-live-1`). El navegador se conecta directo a Google con un token temporal. La clave, las instrucciones y las herramientas las pone el servidor.

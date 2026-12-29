@@ -10,7 +10,7 @@ export const NOTE_STATUSES = ['pending', 'included', 'done'] as const;
 export type NoteStatus = (typeof NOTE_STATUSES)[number];
 
 export const NOTE_RECIPIENTS = ['board', 'fede'] as const;
-/** board: el tablero de ella. fede: el buzón «Para Fede», que solo se ve en /fede. */
+/** fede: el buzón «Para Fede», que se sacó el 29/12/2026 (SPEC D12). La columna sigue en la base. */
 export type NoteRecipient = (typeof NOTE_RECIPIENTS)[number];
 
 export const NOTE_MAX_LENGTH = 500;
@@ -33,14 +33,9 @@ export type BoardNote = Pick<Note, 'id' | 'content' | 'color' | 'status' | 'crea
 export interface NewNoteInput {
   content: string;
   color: NoteColor;
-  /** La manda al buzón de Federico en vez del tablero. */
-  forFede?: boolean;
 }
 
-/** Lo que ve Federico en su buzón. */
-export type InboxNote = Pick<Note, 'id' | 'content' | 'created_at'>;
-
-/** El tablero solo puede marcar como hecha o volver a pendiente; 'included' lo pone el pipeline. */
+/** El tablero solo puede marcar como hecha o volver a pendiente; 'included' es de la sorpresa de fede. */
 export interface NoteUpdateInput {
   status?: Extract<NoteStatus, 'pending' | 'done'>;
   color?: NoteColor;
@@ -143,7 +138,7 @@ export interface WikiArticle {
   text: string;
 }
 
-/** Bloque 5: un hecho del feed «un día como hoy» de Wikipedia (src/lib/onthisday.ts). */
+/** Bloque 4: un hecho del feed «un día como hoy» de Wikipedia (src/lib/onthisday.ts). */
 export interface OnThisDayEvent {
   year: number;
   text: string;
@@ -151,7 +146,7 @@ export interface OnThisDayEvent {
   context: string | null;
 }
 
-/** Bloque 3: el tema y el artículo de donde sale el dato curioso. */
+/** Bloque 2: el tema y el artículo de donde sale el dato curioso. */
 export interface TopicFact {
   topic: string;
   /** true si el tema es de la lista genérica del código y no de `topics`. */
@@ -159,7 +154,7 @@ export interface TopicFact {
   article: WikiArticle;
 }
 
-/** Bloque 4, cuando no queda una recomendación de Federico sin usar (src/lib/documentary.ts). */
+/** Bloque 3, cuando no queda una recomendación de Federico sin usar (src/lib/documentary.ts). */
 export interface DocumentaryPick {
   /** El tema de `topics` con el que se buscó; null si salió de la lista genérica. */
   topic: Pick<Topic, 'id' | 'topic'> | null;
@@ -170,18 +165,16 @@ export interface EpisodeSources {
   /** YYYY-MM-DD, el día en que sale el episodio. */
   date: string;
   weather: WeatherDay | null;
-  /** Bloque 2: notas pendientes del tablero, solo author = 'ella' y recipient = 'board'. */
-  notes: Pick<Note, 'id' | 'content'>[];
-  /** Bloque 6: la nota sorpresa de fede pendiente más vieja. */
+  /** Bloque 5: la nota sorpresa de fede pendiente más vieja. */
   surprise: Pick<Note, 'id' | 'content'> | null;
   /** El próximo tema de `topics`, si hay: se marca como usado al publicar. */
   topic: Pick<Topic, 'id' | 'topic'> | null;
   /** El dato curioso con su artículo; null si Wikipedia no trajo nada. */
   fact: TopicFact | null;
-  /** Bloque 5: hasta cinco hechos livianos; vacío si Wikipedia no trajo nada. */
+  /** Bloque 4: hasta cinco hechos livianos; vacío si Wikipedia no trajo nada. */
   onThisDay: OnThisDayEvent[];
   recommendation: Pick<Recommendation, 'id' | 'kind' | 'title' | 'note'> | null;
-  /** Con un documental, recommendation es null: el bloque 4 lleva uno solo. */
+  /** Con un documental, recommendation es null: el bloque 3 lleva uno solo. */
   documentary: DocumentaryPick | null;
   /** Los viernes, una película estrenada en los últimos meses (src/lib/premieres.ts). */
   premiere: WikiArticle | null;

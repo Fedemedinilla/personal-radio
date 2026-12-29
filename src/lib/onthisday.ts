@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { OnThisDayEvent } from './types';
 import { WikipediaError, wikipediaGet, type WikipediaFetch } from './wikipedia';
 
-// Bloque 5 del episodio (SPEC §3, radio-6): «qué pasó un día como hoy» sale del feed de Wikipedia
+// Bloque 4 del episodio (SPEC §3, radio-6): «qué pasó un día como hoy» sale del feed de Wikipedia
 // en español, no de la memoria de Claude, que puede errar fechas. Un pedido por episodio, sin
 // clave. El feed trae muchos hechos pesados, así que un filtro deja solo los livianos.
 
